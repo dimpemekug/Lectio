@@ -81,7 +81,7 @@ Restano fuori, perché vanno decisi o misurati sul pannello: **1.4** (flash in m
 riquadri PDF serve poco), **4.8** nella forma completa (copertine nuove preparate in pausa).
 
 Sesto giro (2026-12-01), le piccole; provato con la build PC, i test unitari ed e2e e la
-build ARM (non ancora sul Kindle):
+build ARM, poi installato sul Kindle 4 NT (misure sotto):
 - **7** le frecce del 5-way si ripetono ogni 140 ms (`KEY_REPEAT_NAV_MS`), i tasti pagina
   restano a 180 ms (`KEY_REPEAT_MS`): la regola è per tasto, non per schermata, così vale
   anche nei giochi e nella scelta dei link.
@@ -98,6 +98,34 @@ build ARM (non ancora sul Kindle):
   toglie Charis SIL, il font del testo degli EPUB.
 - Restano **5.5** (guadagno ~1 ms, solo se si tocca già `show()`) e un'IA degli scacchi più
   forte (tabella di trasposizione: non è un lavoro piccolo).
+
+**Prime misure sul Kindle** (2026-12-01, Kindle 4 NT, build del sesto giro installata con
+`DO_INSTALL`: `flash.log` «install done», nessun rifiuto di `guard()`, nessun errore nel
+log). Una sessione con `.lectio/profile`: avvio, un EPUB aperto, ~18 pagine avanti e
+indietro, ritorno alla Libreria e giro nella griglia delle copertine. Tempi in ms:
+
+| Passaggio | Tempo | Note |
+|---|---|---|
+| `prepare` (apertura del libro) | 403 | una volta, la prima pagina |
+| `prepare next` | 8–120, media ~55 (11 volte) | dopo il refresh, mentre si legge: non si aspetta |
+| `prepare prev` | 7–70, media ~33 (7 volte) | idem |
+| `disp_flush` (pagina) | ~60 o ~122, quasi mai in mezzo | quasi tutto ioctl: le righe copiate sono poche |
+| `disp_flush full` | 19–126 | |
+| `save_position` | 0–2 | la scrittura ogni 10 pagine (3.1) basta |
+| `lib_scan` | 36 | avvio, libreria di pochi libri |
+| `lib_sorted` | 2–3 | |
+| `lib_draw_grid` | 419 la prima volta; 25–204 su una pagina nuova; 5–7 con le copertine in memoria | 4.1 funziona |
+
+`count_step` non compare: le pagine del libro erano già contate in `.lectio/pages`.
+Nessuna riga `slow turn`.
+
+Cosa se ne ricava:
+- girare pagina costa soprattutto l'ioctl del refresh (~120 ms); la pagina successiva è già
+  pronta. I due valori ~60 / ~122 fanno pensare che l'ioctl aspetti la fine
+  dell'aggiornamento precedente: prossimo passo, misurare a parte `put_rows` e l'ioctl in
+  `eink.c` prima di toccare le forme d'onda (**1.5**);
+- la griglia è lenta solo leggendo le copertine dal disco la prima volta (419 ms);
+- da ripetere con un libro mai aperto (per `count_step`), con un PDF e con una libreria grande.
 
 **4.8, versione scelta** (2026-11-29): durante «Preparo le copertine» Indietro («Più tardi»)
 ferma la preparazione dopo il libro in corso. I libri rimasti si vedono con il nome del file
