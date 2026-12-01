@@ -117,13 +117,15 @@ confronto perché dipende dal disco del computer.
 Dopo un'installazione (`make release`, INSTALL.md), con un libro lungo e uno PDF:
 
 1. **Tasti**: 5-way, i due tasti pagina per lato, Home, Menu, Indietro; il tasto di
-   accensione (uevent `yoshibutton`) apre lo screensaver.
+   accensione (uevent `yoshibutton`) spegne Lectio, e premuto di nuovo lo riaccende.
 2. **Lettura**: 20 pagine avanti e 5 indietro senza attese; ogni N pagine il refresh completo
    (Impostazioni → Refresh completo); niente ghosting dopo i menu.
 3. **Numeri di pagina**: aprendo un libro nuovo e girando pagine di continuo, le pagine non
    si bloccano mentre si contano; dopo una pausa compare «pagina / totale».
-4. **Posizione**: leggere 3 pagine, premere accensione, attendere la sospensione, riaccendere
-   e riaprire il libro: la pagina è la stessa. Ripetere con 12 pagine e il cavo USB.
+4. **Posizione**: leggere 3 pagine e lasciare il Kindle fermo un minuto, finché compare lo
+   screensaver; un tasto qualsiasi torna alla stessa pagina. Poi leggere 12 pagine e spegnere
+   con il tasto di accensione: riaccendendo e riaprendo il libro la pagina è la stessa. Ripetere
+   collegando il cavo USB invece di spegnere.
 5. **USB**: collegando il cavo il computer vede il disco e può scrivere libri (il log non lo
    tiene occupato); scollegandolo i nuovi libri compaiono con la copertina.
 6. **Spegnimento**: la schermata di spegnimento resta sul pannello; la riaccensione torna
