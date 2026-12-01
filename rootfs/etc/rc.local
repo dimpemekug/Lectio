@@ -1,0 +1,36 @@
+#!/bin/sh
+# Run by lectio at boot, after /mnt/us is mounted and before the UI starts.
+
+# 1. Kernel modules, "name args" per line in /etc/modules, in order.
+#    The .ko files are Amazon's (they must match its kernel). Modules its
+#    initramfs already loaded just fail with "File exists".
+grep -v '^#' /etc/modules | while read m args; do
+	[ -n "$m" ] && insmod /lib/modules/$m.ko $args 2>/dev/null
+done
+
+# 1b. No powerd here: let the CPU clock down when idle. Either file may be
+#     missing on this kernel (NOTES.md).
+echo ondemand > /sys/devices/system/cpu/cpu0/cpufreq/scaling_governor 2>/dev/null
+echo 1 > /sys/devices/platform/mxc_dvfs_core.0/enable 2>/dev/null
+
+# 2. The diags system is removed; this file would make the next boot jump
+#    to its empty kernel slot.
+rm -f /mnt/us/ENABLE_DIAGS
+
+# 2b. This system was called minios: move its folders on the drive once,
+#     so positions, settings and the restore images are kept.
+[ -d /mnt/us/minios-flash ] && [ ! -d /mnt/us/lectio-flash ] && mv /mnt/us/minios-flash /mnt/us/lectio-flash
+[ -d /mnt/us/.minios ] && [ ! -d /mnt/us/.lectio ] && mv /mnt/us/.minios /mnt/us/.lectio
+
+# 3. Install/restore requests dropped on the USB drive (INSTALL.md step 9).
+#    The trigger is removed first so a failure can never loop.
+F=/mnt/us/lectio-flash
+MODE=
+[ -f $F/DO_INSTALL ] && rm -f $F/DO_INSTALL && MODE=install
+[ -f $F/DO_RESTORE ] && rm -f $F/DO_RESTORE && MODE=restore
+if [ -n "$MODE" ]; then
+	sync
+	YES=1 sh $F/flash.sh $MODE > $F/flash.log 2>&1
+	sync
+fi
+exit 0

@@ -1,0 +1,13 @@
+/* Interface language (lang.c). No MuPDF: tests/unit/lang_test.c builds it alone. */
+#ifndef LANG_H
+#define LANG_H
+#include "../config.h"
+
+void lang_init(void);                          /* reads LANG_FILE */
+int lang_use(const char *code);                /* "it", or anything else for English; 1 if known */
+const char *tr(const char *s);                 /* s in the interface language */
+/* Entry i of the table for code: 1 and en/tr set, 0 past the end. */
+int lang_entry(const char *code, int i, const char **en, const char **tr_out);
+void logmsg(const char *fmt, ...);             /* main.c; the tests bring their own */
+
+#endif

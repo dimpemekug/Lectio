@@ -1,0 +1,185 @@
+<h1 align="center">Lectio</h1>
+
+<p align="center">
+  <b>A small, calm operating system for the non-touch Kindle 4 and Kindle 5th generation.</b><br>
+  It starts on your books. No store, no sync, no ads.
+</p>
+
+<p align="center">
+  <img alt="Device" src="https://img.shields.io/badge/device-Kindle%204%20%2F%205th%20gen-black">
+  <img alt="Firmware" src="https://img.shields.io/badge/firmware-4.1.x-blue">
+  <a href="LICENSE"><img alt="License" src="https://img.shields.io/badge/license-GPL--2.0-green"></a>
+</p>
+
+> [!WARNING]
+> Installing Lectio **replaces the Kindle's system software**. It can leave your Kindle unusable.
+> Read **[Risks](#risks)** and **[INSTALL.md](INSTALL.md)** before you start, and keep the full backup safe.
+
+Lectio began as a fork of **[minios](https://github.com/ywtak/minos)** by ywtak and has grown into its own
+project: a new interface, a richer reader, Italian and English, and a simulator for the Mac or PC.
+See **[Credits](#credits)**.
+
+<p align="center">
+  <img src="docs/screenshots/home.png" width="250" alt="Home">
+  &nbsp;
+  <img src="docs/screenshots/library.png" width="250" alt="Library">
+  &nbsp;
+  <img src="docs/screenshots/reader.png" width="250" alt="Reading">
+</p>
+
+---
+
+## What you get
+
+| | |
+|---|---|
+| 🏠 **Home** | The book you are reading in a large cover tile, with its progress. Continue reading, Library, Folders, Games, Settings. |
+| 📚 **Library** | Recent, Title and Author tabs, list or covers, letter and author groups, a progress bar on every book you started. |
+| 📖 **Reader** | EPUB, MOBI, FB2 and TXT reflowed; PDF fitted to the screen. Powered by [MuPDF](https://mupdf.com). |
+| ✍️ **Text** | Font size, typeface, alignment, margins, line spacing, the book's own style on or off. |
+| 🧭 **Navigation** | Contents, go to %, bookmarks, next and previous chapter on the 5-way. Notes and links: follow a footnote and come back with Back. |
+| 🖍️ **Highlights** | Choose a passage word by word; it stays highlighted in gray and goes into `documents/My Clippings.txt`, as on a Kindle. |
+| 📁 **Folders** | Every file on the drive, with its size; delete files and folders (never `lectio-flash`, which holds the backup). |
+| ⏱️ **Status bar** | Chapter, page / total, percentage, and the time left at your own reading speed. |
+| 🌙 **Night mode** | White on black, tuned to stay readable on e-ink. |
+| 🛌 **Sleep screen** | The cover of the book you are reading, or the Kindle's own sleep pictures elsewhere. |
+| 🔌 **USB drive** | Plug into any computer and copy books on. |
+| 🎮 **Games** | Sudoku, Checkers, and Chess with its strength set by Elo. |
+| 🌍 **Languages** | English and Italian. |
+
+Everything Lectio keeps (positions, bookmarks, settings, covers, a log) lives on the USB drive in a `.lectio`
+folder, so you can see it and back it up from your computer.
+
+## Screenshots
+
+<table>
+  <tr>
+    <td align="center"><img src="docs/screenshots/home.png" width="200" alt="Home"><br><sub>Home</sub></td>
+    <td align="center"><img src="docs/screenshots/library-covers.png" width="200" alt="Library as covers"><br><sub>Library, covers</sub></td>
+    <td align="center"><img src="docs/screenshots/library-authors.png" width="200" alt="Library grouped by author"><br><sub>Library, by author</sub></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/screenshots/book-options.png" width="200" alt="Options of a book"><br><sub>Options of a book</sub></td>
+    <td align="center"><img src="docs/screenshots/reader.png" width="200" alt="Reading with the status bar"><br><sub>Reading, status bar</sub></td>
+    <td align="center"><img src="docs/screenshots/book-menu.png" width="200" alt="Book menu"><br><sub>Book menu</sub></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/screenshots/text.png" width="200" alt="Text settings"><br><sub>Text</sub></td>
+    <td align="center"><img src="docs/screenshots/contents.png" width="200" alt="Contents"><br><sub>Contents</sub></td>
+    <td align="center"><img src="docs/screenshots/night.png" width="200" alt="Night mode"><br><sub>Night mode</sub></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/screenshots/settings.png" width="200" alt="Settings"><br><sub>Settings</sub></td>
+    <td align="center"><img src="docs/screenshots/usb.png" width="200" alt="USB drive"><br><sub>USB drive</sub></td>
+    <td align="center"><img src="docs/screenshots/sleep.png" width="200" alt="Sleep screen"><br><sub>Sleep screen</sub></td>
+  </tr>
+</table>
+
+<sub>Made with the PC build (`make host`), which draws exactly what the Kindle draws. The books are
+public-domain editions from [Standard Ebooks](https://standardebooks.org).</sub>
+
+---
+
+## Using it
+
+| Where | Key | Does |
+|---|---|---|
+| **Home** | 5-way up/down, centre | Choose and open. |
+| | Menu | Settings. |
+| **Library** | Up/down, page keys | Move through the books. |
+| | Left/right | Change tab (Recent, Title, Author). Up from the first row selects the tabs; centre there reverses the order. |
+| | Menu | Options of the book: information, mark as finished, remove from recents, delete. |
+| | Back | Title and Author: group by letter or author. Otherwise back to Home. |
+| **Book** | Page keys, up/down | Turn pages. |
+| | Left/right | Previous / next chapter (a setting turns them into page keys). |
+| | Menu | Book menu: contents, go to %, bookmarks, time left, text, night mode, status bar, screenshot. |
+| | Back / Home | Back to where you opened it / to Home. |
+| **Anywhere** | Power | Switch off. Press again to start. |
+
+**Your own sleep picture:** put `screensaver.png` or `screensaver.jpg` in the root of the Kindle drive and
+choose *Own picture* in Settings.
+
+---
+
+## Install
+
+Lectio installs the way minios does: jailbreak, USBNetwork, a full backup of the Kindle, build, install.
+The whole journey is in **[INSTALL.md](INSTALL.md)**.
+
+There are no prebuilt downloads. A Lectio system image contains Amazon's kernel modules and sleep pictures,
+which the build copies out of **your own** Kindle's backup, so everyone builds their own. Please don't share
+built images.
+
+**Updating:** copy `dist/lectio/` into `lectio-flash/` on the Kindle drive, add an empty `DO_INSTALL` file,
+eject and unplug. **Back to Amazon's software:** put the restore images in `lectio-flash/backup/`, add an
+empty `DO_RESTORE`, eject and unplug.
+
+Coming from minios? Install Lectio over it the usual way (copy into `minios-flash/` with `DO_INSTALL`). On
+its first start Lectio renames `minios-flash` and `.minios` to `lectio-flash` and `.lectio`, keeping your
+positions, settings and restore images.
+
+---
+
+## Devices
+
+| Device | Status |
+|---|---|
+| **Kindle 4** (2011, silver, serial `B00E…`) | ✅ Used every day on one unit (firmware 4.1.3). |
+| **Kindle 5th gen** (2012, black, serial `9023…`) | ✅ The device minios was written for. Same disk layout and keys. |
+| **Kindle Touch, Paperwhite and later** | ❌ Touch-only, firmware 5.x, other display and disk layout. |
+| **Kindle Keyboard and older** | ❌ Different chip, display and disk layout. |
+
+Device facts and how they were verified are in [NOTES.md](NOTES.md).
+
+---
+
+## Risks
+
+| Risk | What it means |
+|---|---|
+| **Bricking** | Installing overwrites the Kindle's system partition. If Lectio then fails to start *and* the USB drive does not appear, getting back needs the chip's USB recovery mode, which is unconfirmed without opening the Kindle. |
+| **Losing the backup** | The full backup is the **only** way back to Amazon's software, and it belongs to your Kindle. Keep two copies, one outside your computer. |
+| **No Amazon features** | No store, Whispersync, Wi-Fi, Kindle-format (AZW/KFX) or DRM-protected books. DRM-free EPUB, MOBI, FB2, TXT and PDF work. |
+| **Deep sleep** | Off by default: resuming from suspend without Amazon's power daemon hung the Kindle 4. The sleep screen still shows; the battery lasts days rather than weeks. |
+| **Warranty** | Jailbreaking and replacing the system software is outside what Amazon supports. |
+
+**You install Lectio at your own risk.** The software comes with no warranty (see [LICENSE](LICENSE)).
+
+---
+
+## For developers
+
+```sh
+make run-sim              # Lectio in a window (SDL2); books go in sim/us/books
+make host test            # terminal build of the UI + unit tests
+make lectio               # static ARM binary
+make release BACKUP=...   # the install folder, dist/lectio/
+```
+
+It builds on Linux, WSL and macOS (Apple Silicon: zig 0.13 for macOS in `tools/zig`, Homebrew `genext2fs`,
+`e2fsprogs` and `sdl2`). The code is plain C on MuPDF: the screens in `src/browse.c`, the reader in
+`src/reader.c`, drawing in `src/gfx.c`, the Kindle backend in `src/eink.c`, `src/input.c` and `src/usb.c`,
+every number in `config.h`.
+
+---
+
+## Credits
+
+Lectio is a derivative of **[minios](https://github.com/ywtak/minos)** by **ywtak**, released under the
+GNU General Public License v2. minios provided the foundation Lectio still stands on: running as PID 1 on
+Amazon's kernel, the e-ink, key and USB backends, the installer and restore scripts, the eMMC layout work,
+the reader core and the games. Thank you.
+
+Lectio's interface follows the **RoundedRaff** theme by bunsoootchi for
+**[CrossPoint Reader](https://github.com/crosspoint-reader/crosspoint-reader)**, which also inspired many of
+its reading features. No CrossPoint code is used.
+
+Lectio uses **[MuPDF](https://mupdf.com)** by Artifex Software (AGPL-3.0) for documents and text, and
+**[BusyBox](https://busybox.net)** (GPL-2.0) on the device. The Kindle 4 jailbreak and USBNetwork come from
+the MobileRead community (NiLuJe, yifanlu and others).
+
+See [NOTICE](NOTICE) and [CHANGELOG.md](CHANGELOG.md) for what changed from minios.
+
+## License
+
+GPL-2.0, as minios. See [LICENSE](LICENSE).

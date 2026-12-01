@@ -1,0 +1,171 @@
+# Changelog
+
+Newest first. Lectio 2.0 is the first version under the name Lectio; everything from
+v1.3-chess down is **minios** by ywtak (https://github.com/ywtak/minos), kept here as written.
+
+## Unreleased
+
+### New (after CrossPoint)
+- **Notes and links** in the book menu: the 5-way picks a link on the page, OK follows it
+  (a footnote, the contents of a book), Back comes back to the page left.
+- **Highlights**: "Highlight" in the book menu chooses a passage word by word; it stays on the
+  page in light gray (found again by its text after a change of font) and is added to
+  `documents/My Clippings.txt` in the Kindle's own format. "Highlights" lists them, to go to
+  one or remove it.
+- **Folders as a file explorer**: also folders without books and files that are not books,
+  with format and size; Menu deletes a file, or a folder with what it holds (its books leave
+  the library). `lectio-flash` and `.lectio` cannot be deleted; the list says "Protected
+  folder" under them.
+
+### Faster
+- Page numbers are counted only after a pause of 0.6 s without keys, so a quick page turn
+  never waits for a whole chapter to be laid out.
+- The reading position is written every 10 pages or every minute, and always when the book
+  closes, before the screensaver and before USB mode, instead of on every page turn (each
+  write rewrote the positions file on the FAT with an fsync). A crash loses at most those
+  pages.
+- The log file stays open between lines and is closed before the drive is unmounted.
+- The library sorts and groups the books only when the tab, the order or the books change,
+  not on every key; Home no longer re-reads the positions file on every key.
+- The USB cable is read from sysfs at most every 500 ms.
+- Moving the selection in Home, the Library, Folders and Settings refreshes only what changed
+  (`disp_update`, `refresh.c`): list rows and the Home menu with the fast 1-bit waveform, the
+  cover grid with the gray one on just the two covers; changing tab or page still refreshes
+  the whole screen.
+- The reader keeps three pages ready (previous, current, next): going back is as quick as
+  going forward. Standard and broad margins change without reopening the book.
+- Back from a book, only the reading progress is read again (one pass over each file), not
+  the whole drive; the cover grid keeps its covers in memory; the full-size cover of the
+  screensaver, power-off screen and Home is saved once and reused.
+- Page turns that queue up while the panel is busy are taken together: one refresh, on the
+  last page. The repeat filter now uses the time a key was pressed, not read.
+- At start Home shows at once from `.lectio/library` (the last scan); the drive is checked
+  right after and the screen redrawn only if the books changed.
+- Back on "Preparing covers" ("Later") stops after the book in progress; the other books
+  show their file name until the next scan (start or USB) makes their covers.
+- MuPDF's cache is 64 MB (was 32): on the Kindle about 190 MB stay free with a PDF open.
+- "slow turn" in the log no longer counts the time spent in the book menu.
+- The log has "mem" lines (at start, opening and closing a book): free memory, Lectio's use
+  and peak, to choose the size of MuPDF's cache on the device. `file_read` reads to the end
+  of a file whatever size it reports (files in /proc say they are empty).
+- A scan takes titles and authors from the library index for unchanged files instead of
+  opening every cover; covers missing from the cache are made again when the grid needs them.
+- Only the rows that changed are written to the framebuffer; night mode runs in one pass.
+- Interface text reuses one MuPDF pixmap and cuts long titles by halving; the screen is
+  inverted to fb0 four pixels at a time; Lectio's own code is built with -O2.
+
+### Fixed
+- Deleting a book left its cover in the cache.
+- An empty library showed only half of its message; it now says in two lines to copy EPUB,
+  MOBI, FB2, TXT or PDF books onto the drive.
+- The Lectio logo sleep screen said "Press power to wake" also without deep sleep, when any
+  key wakes it; and its line is centred on the translated text.
+- INSTALL.md: build from `main` (the `v1.x` tags are minios releases), Kindle 4 and 5th gen
+  both described, and the first start and daily use as Lectio has them (Home, book options,
+  games from Home, battery in the header, any key ends the sleep screen).
+
+### Tests
+- A complete test structure in `tests/` (see `tests/README.md`): unit tests for every rule
+  that needs no MuPDF (`make test`), performance tests of the hot paths (`make perf`) and
+  end-to-end sessions in the PC simulator and the headless SDL simulator with reference
+  screenshots (`make e2e`); `make test-all` runs them all.
+- The rules moved out of the MuPDF code so they build alone: `libmeta.c` (library),
+  `bookcalc.c` (page numbers, percentages, time left, page counts, bookmarks), `draw.c`
+  (shapes, night mode), `keys.c` (key codes, repeat filter); `lang.c` no longer needs MuPDF.
+- `make host` and the simulator can be driven by tests (`LECTIO_E2E`, `LECTIO_FRAMES`,
+  `LECTIO_SIM_KEYS`, `LECTIO_SIM_SHOT`); the Kindle build does not use them.
+
+## Lectio 2.0 — 2026-11-28
+
+Screenshots of the new interface in `docs/screenshots/`, made with public-domain books from
+Standard Ebooks.
+
+Renamed from minios. On first start the drive folders `minios-flash` and `.minios`
+become `lectio-flash` and `.lectio`, with everything in them.
+
+### Interface (after CrossPoint's RoundedRaff theme)
+- **Home**: the book being read in a large cover tile with its progress; Continue reading,
+  Library, Folders, Games, Settings; key hints for the Kindle's keys.
+- **Library**: Recent / Title / Author tabs, reversible order, list or covers, letter and
+  author groups, a progress bar on every started book, "finished" marks.
+- **Book options**: information, mark as finished, remove from recents, delete.
+- **Folders**, **Settings** as lists; rounded popups; status screens for USB, power off and
+  preparing covers (with a progress bar).
+- **Italian and English** (Settings → Language).
+
+### Reader
+- Book menu: contents, go to %, bookmarks, time left, text, night mode, status bar,
+  screenshot.
+- Text: font size, typeface, alignment, margins (narrow lines text up with the cover), line
+  spacing, the book's own style. Positions survive every change.
+- Status bar with chapter, page / total (counted while you read) and percentage, and the
+  time left at your measured reading speed.
+- 5-way left/right jump between chapters.
+- Night mode, readable on e-ink (bolder strokes, a full refresh per page).
+- MOBI, FB2 and TXT open directly.
+- EPUB covers come from the book's metadata (EPUB 3 `cover-image` or EPUB 2 `meta name="cover"`),
+  so books whose first page is a title page still show their real cover.
+
+### System
+- Sleep screen: the book's cover while reading, Amazon's own pictures elsewhere (copied from
+  your backup by the build).
+- Deep sleep is off by default: resuming without Amazon's powerd hung the Kindle 4.
+  The panel is now left to finish before suspend or power off.
+- The Kindle 4's power key (a kernel uevent, not an input key) works.
+- MuPDF's cache capped at 32 MB.
+- `make run-sim`: an SDL simulator; builds on macOS.
+
+## minios — Unreleased
+
+### Docs
+- New README:
+  - Screenshots of every screen, made with the PC build, in `docs/screenshots/`.
+  - A seven-step install overview that links into INSTALL.md.
+  - A section on other devices: what would port, and how.
+  - A risks table.
+- INSTALL.md now builds `v1.3-chess` by default, explains waking from sleep and mentions Chess, and links to the risks.
+
+## v1.3-chess — 2026-10-28
+
+### Added
+- **Chess** (Menu → Games → Chess) against the Kindle. Pick its strength by Elo: 400, 600, 800, 1000, 1200 (default), 1400, 1600, 1800 or 2000.
+  - The Elo numbers are approximate. Lower levels search less deeply, sometimes play a random move and judge positions less precisely. The table is `CHESS_*` in `config.h`.
+  - The Kindle thinks for at most 3 s a move (`CHESS_AI_MS`). The search depth and time of each move go to `.minios/log.txt`.
+  - All the rules: castling, en passant, promotion, check, checkmate, stalemate, the 50-move rule and insufficient material.
+  - Play as White or Black (the board flips), undo, and dots on the legal targets. The Kindle's last move is marked.
+  - Saved after every move to `.minios/chess`.
+  - Pieces are drawn with the chess symbols built into MuPDF, so no font files are needed.
+- `CHANGELOG.md` (this file).
+
+### Changed
+- **Idle power.** The screensaver now suspends the Kindle to RAM, as the stock firmware does, instead of waking the CPU every second. Press power to wake it.
+  - If the kernel refuses to suspend, minios logs why and falls back to the old behaviour.
+  - Look for `suspend: resumed` or the error in `.minios/log.txt`.
+- At boot, `rc.local` sets the CPU clock to scale down when idle (cpufreq `ondemand` and i.MX DVFS), when the kernel supports it.
+
+### Known limits
+- Pawns always promote to a queen.
+- Three repeated positions are not a draw. The 50-move rule still ends endless games.
+- Suspend is not yet verified on hardware: see `NOTES.md`, "USB and power".
+- Plugging in USB may not wake the Kindle by itself. Press power, and USB mode starts.
+
+## v1.2-games — 2026-10-25
+
+### Added
+- Menu on the library opens Games.
+- **Sudoku**: Easy, Medium or Hard. Puzzles are generated with a unique solution. Includes a timer, and the game is saved on the drive.
+- **Checkers**: against the Kindle (Easy, Normal or Hard) or two players. Includes undo, and the game is saved on the drive.
+
+## v1.1-battery — 2026-10-25
+
+### Added
+- Battery icon and percentage in the library header. Press up from the top row to select it, then centre to see the time left at the current drain.
+
+## v1.0-bare — 2026-10-25
+
+### Added
+- Library grid with covers.
+- EPUB/PDF reader. Your position is saved on every page.
+- USB drive mode for copying books.
+- Screensaver after one idle minute, using `screensaver.png` or `.jpg` from the drive root.
+- Power off.

@@ -1,0 +1,29 @@
+Lectio
+Copyright (C) 2026 dimpemekug
+
+Lectio is a modified version of minios, https://github.com/ywtak/minos
+Copyright (C) 2026 ywtak
+Both are free software, distributed under the GNU General Public License,
+version 2 (see LICENSE). This program comes with ABSOLUTELY NO WARRANTY.
+
+Changes from minios (2026-11-28 onwards), in short: renamed to Lectio; a new
+interface after CrossPoint's RoundedRaff theme (Home, tabbed Library, folders,
+settings, status screens); Italian and English; reader settings, contents,
+bookmarks, go to %, chapter keys, status bar with time left, night mode,
+screenshots; MOBI, FB2 and TXT; an SDL simulator; macOS builds; the Kindle 4
+power key; deep sleep off by default. CHANGELOG.md and the git history list
+every change.
+
+Third-party software and data
+- MuPDF, Artifex Software, Inc. - AGPL-3.0 - https://mupdf.com
+  (downloaded by the build, not part of this repository)
+- BusyBox - GPL-2.0 - https://busybox.net (downloaded by the build)
+- zig toolchain - MIT - https://ziglang.org (downloaded by the build)
+- Amazon's kernel modules and sleep pictures are copied by the build from
+  the user's own Kindle backup. They are never part of this repository and
+  built images must not be shared.
+
+Design credit
+- The interface follows the RoundedRaff theme by bunsoootchi for CrossPoint
+  Reader, https://github.com/crosspoint-reader/crosspoint-reader
+  (no CrossPoint code is used).

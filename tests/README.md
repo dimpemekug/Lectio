@@ -1,0 +1,130 @@
+# Test di Lectio
+
+Tre livelli, tutti sul Mac o sul PC, senza Kindle e senza libri veri:
+
+| Livello | Cosa prova | Comando | Tempo |
+|---|---|---|---|
+| **Unitari** (`unit/`) | le regole senza MuPDF: posizioni, impostazioni, giochi, libreria, calcoli del lettore, disegno, tasti, traduzioni | `make test` | ~2 s |
+| **Prestazioni** (`perf/`) | i percorsi caldi, con un limite di tempo largo | `make perf` | ~3 s |
+| **End-to-end** (`e2e/`) | sessioni intere nel simulatore: tasti veri, schermate confrontate con le immagini di riferimento, file scritti sul «disco» | `make e2e` | ~10 s |
+
+`make test-all` li esegue tutti e tre. Ogni comando compila prima ciò che gli serve
+(la prima volta anche MuPDF per il PC, che richiede qualche minuto).
+
+## Struttura
+
+```
+tests/
+├── README.md
+├── support/          comune a tutti i test in C
+│   ├── check.h/.c    casi con nome, CHECK che segnalano e proseguono, riepilogo, codice d'uscita
+│   ├── tmpdir.h/.c   una cartella temporanea per test, cancellata alla fine
+│   ├── fixtures.h/.c libri di prova con valori predefiniti (fx_book, fx_many_books…)
+│   └── stubs.c/.h    tr() in inglese e un log che conta soltanto
+├── unit/             un file per area
+│   ├── pos_test.c        src/pos.c       posizioni e file per libro
+│   ├── settings_test.c   src/settings.c  file delle impostazioni, chiave di impaginazione
+│   ├── games_test.c      sudoku, dama, scacchi (regole, IA, salvataggi)
+│   ├── library_test.c    src/libmeta.c   formati, copertina dell'OPF, ordinamenti, gruppi, cartelle
+│   ├── bookcalc_test.c   src/bookcalc.c  pagine, percentuali, tempo rimasto, conteggi, segnalibri
+│   ├── draw_test.c       src/draw.c      forme, ritagli, retino, inversione, modalità notte
+│   ├── keys_test.c       src/keys.c      codici dei tasti e filtro delle ripetizioni
+│   ├── refresh_test.c    src/refresh.c   refresh solo di ciò che è cambiato, con un pannello finto
+│   ├── meminfo_test.c    src/meminfo.c   memoria libera e uso di Lectio per il log
+│   ├── notes_test.c      src/notes.c     ordine dei link, ritorno, parole, evidenziazioni, ritagli
+│   └── lang_test.c       src/lang.c      tabella italiana e tr()
+├── perf/
+│   ├── perf.h/.c         MEASURE e perf_report (media, limite)
+│   ├── perf_test.c       libreria con 512 libri, file delle posizioni, calcoli, effetti a schermo intero
+│   └── render_perf.c     con MuPDF: aprire un EPUB, contare un capitolo, preparare una pagina, testo
+└── e2e/
+    ├── run_e2e.py        il driver e gli scenari (unittest)
+    ├── fixtures.py       EPUB con copertina e indice, PDF, TXT, ritagli e cartella system
+    └── golden/*.pgm.gz   le schermate di riferimento
+```
+
+### Logica separata dal resto
+Le regole stanno in file che non usano MuPDF né il dispositivo, così i test le compilano da
+sole: `libmeta.c` (libreria), `bookcalc.c` (aritmetica del lettore), `draw.c` (forme),
+`keys.c` (tasti), `refresh.c` (quale parte del pannello aggiornare), `lang.c`, `pos.c`, `settings.c`, `sudoku.c`, `checkers.c`, `chess.c`.
+Ciò che viene dal sistema arriva da fuori: `tr()` e `logmsg()` dai test, l'ora a
+`key_filter()`, i percorsi ai file delle posizioni.
+
+### Convenzioni
+- Nomi dei casi in italiano che descrivono il comportamento
+  («La posizione si scrive all'apertura, poi ogni 10 pagine, non a ogni pagina»).
+- Niente file dell'utente: ogni test usa una cartella temporanea; gli e2e creano un disco
+  di prova da zero e non toccano `sim/`.
+- Niente `sleep` per aspettare: il backend PC stampa `[idle N]` quando ha letto N byte di
+  input e non ha altro da fare, e il driver aspetta quella riga. I ritardi dell'app sono
+  configurabili: la build e2e usa `KEY_REPEAT_MS=0`, `COUNT_IDLE_MS=50`, `SAVER_IDLE_MS=4000`
+  (i valori veri sono provati dai test unitari). L'unica attesa a tempo è lo screensaver,
+  che per definizione arriva dopo un periodo senza tasti.
+
+## End-to-end e simulatore
+
+`make e2e` compila due varianti con i ritardi brevi:
+
+- `build/lectio-e2e`: il backend PC di `make host` (tasti da stdin, schermo in PGM). Con
+  `LECTIO_FRAMES=cartella` salva ogni refresh come `frame-NNNN-full|partial|area.pgm`, così i
+  test controllano anche *che tipo* di refresh è stato fatto.
+- `build/lectio-sim-e2e`: il simulatore SDL. Con `LECTIO_SIM_KEYS` riceve i tasti da una
+  stringa, con `LECTIO_SIM_SHOT` salva lo schermo finale; `SDL_VIDEODRIVER=dummy` lo fa girare
+  senza finestra. Un test controlla che disegni **esattamente** come il backend PC.
+
+Scenari coperti: avvio e copertine, Libreria e Cartelle, informazioni di un libro, prima
+pagina di EPUB e PDF, pagina avanti e indietro, indice, segnalibro, modalità notte, posizione
+scritta ogni 10 pagine / alla chiusura / prima dello screensaver / prima dell'USB, ritorno alla
+stessa pagina, schermate USB e di spegnimento, lingua italiana, impostazioni rovinate, Sudoku
+salvato, pagina già pronta girando avanti e indietro, giri di pagina in coda con un solo refresh, avvio
+dall'indice della libreria, libro comparso a Lectio spento, copertine cancellate rifatte, preparazione delle copertine rimandata con Indietro, righe di memoria nel log, note e link con il ritorno, evidenziazioni (anche dopo un cambio
+di carattere) e My Clippings.txt, esplora file con cartelle protette, margini cambiati senza riaprire,
+progressi in Libreria al ritorno dal libro, cancellazione di un libro, copertina dello
+screensaver salvata, tipo di refresh quando si sposta la selezione (area a 1 bit nelle liste, a grigi nella
+griglia), e una navigazione lunga in cui il pannello, rifatto refresh dopo refresh, coincide
+sempre con lo schermo.
+
+### Le immagini di riferimento
+Una schermata è uguale al riferimento se differisce in meno dello 0,3 % dei pixel. Quando un
+test fallisce, in `build/e2e-failures/` restano `nome-got.pgm`, `nome-want.pgm` e `nome-diff.pgm`
+(in nero i pixel diversi). Dopo un cambiamento voluto della grafica:
+
+```bash
+make e2e-update
+```
+
+poi guardare le nuove immagini (`gunzip -c tests/e2e/golden/nome.pgm.gz > nome.pgm`) e fare
+il commit insieme alla modifica. La riga dello spazio libero nella schermata USB è esclusa dal
+confronto perché dipende dal disco del computer.
+
+## Cosa resta fuori, e perché
+
+- **eink.c, input.c, usb.c**: parlano con `/dev/fb0`, `/dev/input` e sysfs del Kindle; sul PC
+  li sostituiscono `host.c` e `sim.c`. Si provano a mano (sotto).
+- **Sospensione, accensione, rc.local, flash.sh**: esistono solo sul dispositivo.
+- **Rendering vero dell'e-ink** (forme d'onda, ghosting, tempi del pannello): il simulatore
+  mostra i pixel, non come li disegna il pannello.
+- **Tempi assoluti**: i limiti di `make perf` valgono per il computer che esegue i test; il
+  Cortex-A8 del Kindle è circa 10–20 volte più lento.
+- **Testo dell'interfaccia non tradotto**: `lang_test` controlla la tabella, non che ogni
+  frase mostrata ci sia; le schermate in italiano negli e2e coprono Home e Impostazioni.
+
+## Controlli a mano sul Kindle
+
+Dopo un'installazione (`make release`, INSTALL.md), con un libro lungo e uno PDF:
+
+1. **Tasti**: 5-way, i due tasti pagina per lato, Home, Menu, Indietro; il tasto di
+   accensione (uevent `yoshibutton`) apre lo screensaver.
+2. **Lettura**: 20 pagine avanti e 5 indietro senza attese; ogni N pagine il refresh completo
+   (Impostazioni → Refresh completo); niente ghosting dopo i menu.
+3. **Numeri di pagina**: aprendo un libro nuovo e girando pagine di continuo, le pagine non
+   si bloccano mentre si contano; dopo una pausa compare «pagina / totale».
+4. **Posizione**: leggere 3 pagine, premere accensione, attendere la sospensione, riaccendere
+   e riaprire il libro: la pagina è la stessa. Ripetere con 12 pagine e il cavo USB.
+5. **USB**: collegando il cavo il computer vede il disco e può scrivere libri (il log non lo
+   tiene occupato); scollegandolo i nuovi libri compaiono con la copertina.
+6. **Spegnimento**: la schermata di spegnimento resta sul pannello; la riaccensione torna
+   alla Home con l'ultimo libro.
+7. **Lingua**: Impostazioni → Lingua → Italiano cambia subito tutte le schermate.
+8. **Tempi**: in `.lectio/log.txt` non compaiono righe `slow turn` sopra i 400 ms nella
+   lettura normale.

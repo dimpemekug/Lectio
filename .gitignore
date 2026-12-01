@@ -1,0 +1,14 @@
+build/
+dist/
+dl/
+tools/
+third_party/
+backup/
+us/
+lectio-facts.txt
+*.img
+screen.pgm
+sim/
+*.log
+.DS_Store
+__pycache__/

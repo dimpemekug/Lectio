@@ -1,0 +1,99 @@
+#ifndef LECTIO_H
+#define LECTIO_H
+#include <stdint.h>
+#include <mupdf/fitz.h>
+#include "../config.h"
+#include "pos.h"
+#include "settings.h"
+#include "book.h"
+#include "draw.h"
+#include "disp.h"
+#include "keys.h"
+#include "lang.h"
+#include "notes.h"
+
+
+extern fz_context *ctx;
+
+/* main.c */
+void mem_log(const char *when);                /* a "mem" line: free memory, lectio's use and peak */
+void log_close(void);                          /* before unmounting the drive */
+int input_next(int timeout_ms);                /* enum key, KNONE on timeout; runs the screensaver */
+extern long saver_ms;                          /* total time spent in the screensaver */
+
+/* backend: eink.c + input.c + usb.c on device, host.c on PC */
+int input_init(void);
+int input_raw(int timeout_ms);                 /* raw key code, -1 on timeout */
+/* When the key input_raw() returned was pressed, in ms on the backend's own
+ * clock: keys waiting in the queue keep their real spacing for the repeat
+ * filter. Only differences between keys are used. */
+extern long input_time_ms;
+int usb_online(void);
+void usb_export(void);
+void usb_unexport(void);
+
+/* main.c */
+int battery_box(void);                         /* charge and time left; closing key */
+void settings_load(void);
+void settings_save(void);
+
+/* lang.c */
+
+/* gfx.c */
+void gfx_init(void);
+int gfx_text_w(const char *s, int px);
+void gfx_text(int x, int baseline, int px, int gray, const char *s);
+void gfx_text_fit(int x, int baseline, int px, int gray, const char *s, int maxw);
+void gfx_message(const char *s);
+void gfx_text_bold(int x, int baseline, int px, int gray, const char *s);
+int gfx_symbol(int cx, int cy, int px, int gray, int rune);   /* -1: no symbol font */
+int key_wait(void);                            /* next key; KNONE = USB cable plugged in */
+/* Boxed list over the current screen. Returns the chosen entry, or -1 with
+ * *key = KBACK/KMENU (closed), KHOME, KPOWER or KNONE (USB). */
+int menu_run(const char *title, const char **items, int n, int sel, int *key);
+int gfx_text_w_bold(const char *s, int px);
+void gfx_text_fit_bold(int x, int baseline, int px, int gray, const char *s, int maxw);
+void gfx_battery(int x_right, int cy);
+void gfx_header(const char *title);
+void gfx_hints(const char *back, const char *center, const char *menu, const char *home);
+void gfx_row(int x, int y, int w, int h, const char *title, const char *sub, const char *note, int selected);
+int gfx_info(const char *title, const char **lines, int n);   /* any key closes; returns it */
+enum icon { ICON_USB, ICON_BOOKS, ICON_POWER };
+void gfx_icon(int kind, int cx, int cy);
+/* Header, grey tile with an icon (icon < 0: empty), bold title, lines; y below. */
+int gfx_status(const char *header, int icon, const char *title, const char **lines, int n);
+int menu_run_w(const char *title, const char **items, int n, int sel, int *key, int w);
+/* Number picker: left/right +-1, up/down +-big. The number, or -1 with *key. */
+int pick_number(const char *title, const char *fmt, int v, int min, int max, int big, int *key);
+
+
+/* games.c */
+enum game { SUDOKU, CHECKERS, CHESS };
+int games_run(enum game g);                    /* closing key, like reader_run */
+
+/* library.c (the rules without MuPDF are in book.h / libmeta.c) */
+int lib_scan(struct book *b, int max);         /* every book on the drive */
+void lib_progress(struct book *b, int n);      /* reading order and progress again, no scan */
+void lib_draw_grid(struct book *b, int n, int sel);
+int lib_grid_per_page(void);
+void lib_forget(const char *name);             /* cover, position, bookmarks... of a deleted book */
+const char *lib_last_read(void);               /* most recently read book, or NULL */
+int lib_cover(const char *name, int x, int y, int w, int h);   /* book's first page fitted in the box */
+int battery_read(int *pct, int *mah, int *ma); /* -1 if there is no gas gauge */
+
+/* browse.c: the screens around the books */
+enum screen { SCR_HOME, SCR_LIBRARY, SCR_FOLDERS, SCR_GAMES, SCR_SETTINGS, SCR_POWER, SCR_USB };
+int home_run(void);
+int settings_run(void);
+int library_run(void);
+int folders_run(void);
+void browse_rescan(void);                      /* after USB: the books changed */
+void browse_start(void);                       /* at start: the last scan's books, checked after Home */
+int browse_count(void);                        /* books on the drive */
+
+/* reader.c */
+int reader_run(const char *name);
+void reader_flush(void);                       /* write the open book's position now */
+extern int reader_open;                        /* a book is on screen */              /* closing key; KNONE = USB plugged */
+
+#endif
