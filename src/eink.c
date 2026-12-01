@@ -46,9 +46,11 @@ int disp_init(void)
  * the rows that changed are written (after the first full write); a page of
  * text changes most rows, menus and lists only a few. */
 static int fb_known;                           /* buf matches fb0 (one full write done) */
+static int rows_written;                       /* by put_rows, for the profile line */
 
 static void write_rows(int y0, int y1)
 {
+	rows_written += y1 > y0 ? y1 - y0 : 0;
 	if (y1 > y0 && pwrite(fd, buf + y0 * stride, (size_t)(y1 - y0) * stride,
 	                      offset + (off_t)y0 * stride) != (ssize_t)(y1 - y0) * stride)
 		logmsg("fb0 write: %s", strerror(errno));
@@ -88,21 +90,37 @@ static void put_rows(int y0, int y1)
 		fb_known = 1;
 }
 
-static void flush(int full)
+/* With profile_on, one line per refresh with its two halves: the copy to
+ * fb0 (and how many rows it wrote), the ioctl, and the time since the last
+ * ioctl returned. An ioctl that waits for the panel to finish the previous
+ * update shows as a long ioctl after a short "after". The panel's own
+ * refresh goes on after the ioctl returns and is not in these times. */
+static long ioctl_done;                        /* prof_ms() when the last ioctl returned */
+
+static void put_rows_ioctl(const char *what, int y0, int y1, unsigned long req, void *arg)
 {
-	put_rows(0, yres);
-	if (ioctl(fd, FBIO_EINK_UPDATE_DISPLAY, full ? FX_UPDATE_FULL : FX_UPDATE_PARTIAL))
-		logmsg("eink: update failed: %s", strerror(errno));
+	long t0 = profile_on ? prof_ms() : 0, t1, t2;
+
+	rows_written = 0;
+	put_rows(y0, y1);
+	t1 = profile_on ? prof_ms() : 0;
+	if (ioctl(fd, req, arg))
+		logmsg("eink: %s failed: %s", what, strerror(errno));
+	if (!profile_on)
+		return;
+	t2 = prof_ms();
+	logmsg("time eink %s: copy %ld ms (%d rows), ioctl %ld ms, after %ld ms",
+	       what, t1 - t0, rows_written, t2 - t1, ioctl_done ? t0 - ioctl_done : -1);
+	ioctl_done = t2;
 }
 
-/* The time is the copy to fb0 and the ioctl, not the panel's own refresh,
- * which goes on after the ioctl returns. */
 void disp_flush(int full)
 {
 	disp_note(0, 0, SCREEN_W, SCREEN_H);
 	if (fd < 0)
 		return;
-	TIMED(full ? "disp_flush full" : "disp_flush", flush(full));
+	put_rows_ioctl(full ? "full" : "page", 0, yres, FBIO_EINK_UPDATE_DISPLAY,
+	               (void *)(long)(full ? FX_UPDATE_FULL : FX_UPDATE_PARTIAL));
 }
 
 /* update_area_t from Lab126's linux/einkfb.h; x2/y2 are exclusive. */
@@ -124,9 +142,8 @@ static void area(int x, int y, int w, int h, int fx)
 		return;
 	a.which_fx = fx;
 	a.buffer = NULL;                       /* take the pixels from fb0 */
-	put_rows(a.y1, a.y2);
-	if (ioctl(fd, FBIO_EINK_UPDATE_DISPLAY_AREA, &a))
-		logmsg("eink: area update failed: %s", strerror(errno));
+	put_rows_ioctl(fx == FX_UPDATE_FAST ? "area fast" : "area gray", a.y1, a.y2,
+	               FBIO_EINK_UPDATE_DISPLAY_AREA, &a);
 }
 
 void disp_area(int x, int y, int w, int h)

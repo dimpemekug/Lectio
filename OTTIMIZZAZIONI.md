@@ -88,8 +88,11 @@ build ARM, poi installato sul Kindle 4 NT (misure sotto):
 - **Come misurare, punto 1**: `TIMED("nome", istruzione)` in `lectio.h`. Con
   `.lectio/profile` sul disco (letto all'avvio e a ogni nuova scansione, quindi anche dopo
   l'USB) il log scrive `time nome: N ms` per `prepare`, `prepare next/prev`, `count_step`,
-  `save_position`, `disp_flush` (copia verso fb0 e ioctl, non il refresh del pannello),
-  `lib_scan`, `lib_sorted`, `lib_draw_grid`, `cover_make`.
+  `save_position`, `lib_scan`, `lib_sorted`, `lib_draw_grid`, `cover_make`; e per ogni
+  refresh (`eink.c`) una riga `time eink full|page|area fast|area gray: copy N ms (R rows),
+  ioctl M ms, after K ms`: la copia verso fb0, l'ioctl e il tempo dall'ioctl precedente (non
+  il refresh del pannello, che continua dopo). Le misure qui sotto, prima di questa
+  divisione, hanno `disp_flush` = copia + ioctl.
 - **8, `-flto`**: con zig 0.13 il binario esce identico byte per byte, con o senza; un
   guadagno vero vorrebbe anche MuPDF ricompilato con LTO, e il binario (13 MB) è fatto
   soprattutto di font. Lasciato.
@@ -123,9 +126,35 @@ Cosa se ne ricava:
 - girare pagina costa soprattutto l'ioctl del refresh (~120 ms); la pagina successiva è già
   pronta. I due valori ~60 / ~122 fanno pensare che l'ioctl aspetti la fine
   dell'aggiornamento precedente: prossimo passo, misurare a parte `put_rows` e l'ioctl in
-  `eink.c` prima di toccare le forme d'onda (**1.5**);
+  `eink.c` prima di toccare le forme d'onda (**1.5**; righe `time eink`, sopra);
 - la griglia è lenta solo leggendo le copertine dal disco la prima volta (419 ms);
 - da ripetere con un libro mai aperto (per `count_step`), con un PDF e con una libreria grande.
+
+**Seconda misura: copia e ioctl separate** (2026-12-01, stesso Kindle, righe `time eink`).
+Pagine girate con calma (una ogni 3–4 s) e poi di fila (una ogni 0,3–0,5 s), poi la griglia:
+
+| Refresh | Dopo una pausa (3–4 s) | Di fila (0,3–0,5 s) |
+|---|---|---|
+| pagina, ~630 righe | copia 33 ms, ioctl 93 ms (a volte 162) | copia 18–24 ms, ioctl 44–68 ms |
+| completo | copia 30–37 ms, ioctl 90 ms | all'avvio e all'apertura: copia 5 ms (800 righe), ioctl 12–16 ms |
+| riquadro grigio, 209 righe (una copertina) | — | copia 3–6 ms, ioctl 65–67 ms |
+| riquadro grigio, 418 righe (due copertine) | — | copia 10–12 ms, ioctl 195–204 ms |
+| riquadro veloce 1 bit, 88–209 righe | ioctl 64–80 ms | |
+
+Cosa se ne ricava:
+- l'ioctl **non** aspetta l'aggiornamento precedente: è lungo proprio dopo una pausa di secondi;
+- lo stesso lavoro costa circa il **doppio dopo una pausa** (copia 33 contro 18 ms, ioctl 93
+  contro 45 ms), e all'avvio, con la CPU già al massimo, una copia di 800 righe prende 5 ms.
+  È quasi certamente il governatore `ondemand` (rc.local, 1b): in pausa la CPU scende alla
+  frequenza minima e non risale in tempo per un lavoro di ~100 ms. Girare una pagina dopo una
+  pausa, il caso normale della lettura, è quindi il più lento;
+- nei riquadri a grigi l'ioctl cresce con l'area (65 ms per una copertina, ~200 per due):
+  il lavoro è del driver.
+
+Prossimo passo proposto: al tasto premuto portare la CPU al massimo (`scaling_min_freq` =
+`scaling_max_freq`) e lasciarla scendere dopo ~1 s senza tasti; misurare di nuovo copia e
+ioctl dopo una pausa, e il consumo (righe `battery`). In alternativa, regolare `ondemand`
+(`sampling_rate`, `up_threshold`) in rc.local.
 
 **4.8, versione scelta** (2026-11-29): durante «Preparo le copertine» Indietro («Più tardi»)
 ferma la preparazione dopo il libro in corso. I libri rimasti si vedono con il nome del file
