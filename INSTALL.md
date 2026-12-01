@@ -5,7 +5,7 @@ This guide starts from a **stock Kindle that has never been jailbroken** and end
 > **Read the whole guide, and the [Risks](README.md#risks), once before you start.** Step 7 overwrites the Kindle's system partition. The backup in step 4 is your only way back, so do not skip it and do not lose it. Lectio has been tested on one unit only. Go slowly, and stop at any step that does not behave as described.
 
 **You need:**
-- A non-touch Kindle 4 (2011, silver) or Kindle 5th generation (2012, black), with the 5-way pad and no keyboard, charged above 50%
+- A non-touch Kindle 4 (2011, silver), with the 5-way pad and no keyboard, charged above 50%. The Kindle 5th generation (2012, black) is not tested with Lectio (see step 1)
 - A USB cable
 - A Windows 10/11 PC (Linux works too; skip the WSL parts)
 - About 3 GB of free disk space, and 1–2 hours
@@ -16,7 +16,7 @@ This guide starts from a **stock Kindle that has never been jailbroken** and end
 
 On the Kindle: **Home → Menu → Settings → Menu → Device Info**.
 
-- **Serial number** should start with `B00E` (Kindle 4, silver, 2011) or `9023` (Kindle 5th gen, black, 2012). Lectio is installed and used every day on one Kindle 4 (firmware 4.1.3). The Kindle 5th gen is the device minios was written for and has the same disk layout and keys; Lectio's kernel builds from its 4.1.4 source. Either way, the layout check in step 4.4 tells you if yours differs.
+- **Serial number** should start with `B00E` (Kindle 4, silver, 2011). Lectio is installed and used every day on one Kindle 4 (firmware 4.1.3), and that is the only unit it has run on. A serial starting with `9023` is a Kindle 5th gen (black, 2012): minios was written for it and reports the same disk layout and keys, but Lectio has **not** been tested on one, so you would be the first. Either way, the layout check in step 4.4 stops you if yours differs.
 - **Firmware version** must be **4.1.x**. If it says 4.0.x, update to 4.1.4 first, using Amazon's "Kindle (5th Generation) Software Update".
 
 Write the serial number down. You may need it for the root password in step 3.

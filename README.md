@@ -1,12 +1,12 @@
 <h1 align="center">Lectio</h1>
 
 <p align="center">
-  <b>A small, calm operating system for the non-touch Kindle 4 and Kindle 5th generation.</b><br>
+  <b>A small, calm operating system for the non-touch Kindle 4.</b><br>
   It starts on your books. No store, no sync, no ads.
 </p>
 
 <p align="center">
-  <img alt="Device" src="https://img.shields.io/badge/device-Kindle%204%20%2F%205th%20gen-black">
+  <img alt="Device" src="https://img.shields.io/badge/device-Kindle%204-black">
   <img alt="Firmware" src="https://img.shields.io/badge/firmware-4.1.x-blue">
   <a href="LICENSE"><img alt="License" src="https://img.shields.io/badge/license-GPL--2.0-green"></a>
 </p>
@@ -125,7 +125,7 @@ positions, settings and restore images.
 | Device | Status |
 |---|---|
 | **Kindle 4** (2011, silver, serial `B00E…`) | ✅ Used every day on one unit (firmware 4.1.3). |
-| **Kindle 5th gen** (2012, black, serial `9023…`) | ✅ The device minios was written for. Same disk layout and keys. |
+| **Kindle 5th gen** (2012, black, serial `9023…`) | ⚠️ Not tested with Lectio. minios was written for it and reports the same disk layout and keys; the layout check in INSTALL.md step 4.4 stops before anything is written if yours differs. |
 | **Kindle Touch, Paperwhite and later** | ❌ Touch-only, firmware 5.x, other display and disk layout. |
 | **Kindle Keyboard and older** | ❌ Different chip, display and disk layout. |
 
@@ -137,7 +137,7 @@ Device facts and how they were verified are in [NOTES.md](NOTES.md).
 
 | Risk | What it means |
 |---|---|
-| **Bricking** | Installing overwrites the Kindle's system partition. If Lectio then fails to start *and* the USB drive does not appear, getting back needs the chip's USB recovery mode, which is unconfirmed without opening the Kindle. |
+| **Bricking** | Installing overwrites the Kindle's system partition. If Lectio then fails to start *and* the USB drive does not appear, getting back needs the chip's USB recovery mode. On the Kindle 4 it opens without opening the case (5-way Down + Power, NOTES.md), but writing an image back through it has not been tried yet. |
 | **Losing the backup** | The full backup is the **only** way back to Amazon's software, and it belongs to your Kindle. Keep two copies, one outside your computer. |
 | **No Amazon features** | No store, Whispersync, Wi-Fi, Kindle-format (AZW/KFX) or DRM-protected books. DRM-free EPUB, MOBI, FB2, TXT and PDF work. |
 | **Deep sleep** | Off by default: resuming from suspend without Amazon's power daemon hung the Kindle 4. The sleep screen still shows; the battery lasts days rather than weeks. |
