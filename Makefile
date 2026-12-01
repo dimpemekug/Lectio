@@ -124,7 +124,8 @@ UNIT_BIN = $(UNIT:%=build/tests/%_test)
 
 .PHONY: test perf e2e e2e-update test-all
 test: $(UNIT_BIN)
-	@fail=0; for t in $(UNIT_BIN); do ./$$t || fail=1; echo; done; exit $$fail
+	@fail=0; for t in $(UNIT_BIN); do ./$$t || fail=1; echo; done; \
+	sh tests/unit/flash_test.sh || fail=1; exit $$fail
 
 build/tests/pos_test: tests/unit/pos_test.c src/pos.c $(SUPPORT) $(TEST_HDR)
 build/tests/settings_test: tests/unit/settings_test.c src/settings.c $(SUPPORT) $(TEST_HDR)

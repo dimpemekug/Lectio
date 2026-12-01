@@ -4,7 +4,7 @@ Tre livelli, tutti sul Mac o sul PC, senza Kindle e senza libri veri:
 
 | Livello | Cosa prova | Comando | Tempo |
 |---|---|---|---|
-| **Unitari** (`unit/`) | le regole senza MuPDF: posizioni, impostazioni, giochi, libreria, calcoli del lettore, disegno, tasti, traduzioni | `make test` | ~2 s |
+| **Unitari** (`unit/`) | le regole senza MuPDF: posizioni, impostazioni, giochi, libreria, calcoli del lettore, disegno, tasti, traduzioni, limiti di scrittura di `flash.sh` | `make test` | ~2 s |
 | **Prestazioni** (`perf/`) | i percorsi caldi, con un limite di tempo largo | `make perf` | ~3 s |
 | **End-to-end** (`e2e/`) | sessioni intere nel simulatore: tasti veri, schermate confrontate con le immagini di riferimento, file scritti sul «disco» | `make e2e` | ~10 s |
 
@@ -32,7 +32,8 @@ tests/
 │   ├── refresh_test.c    src/refresh.c   refresh solo di ciò che è cambiato, con un pannello finto
 │   ├── meminfo_test.c    src/meminfo.c   memoria libera e uso di Lectio per il log
 │   ├── notes_test.c      src/notes.c     ordine dei link, ritorno, parole, evidenziazioni, ritagli
-│   └── lang_test.c       src/lang.c      tabella italiana e tr()
+│   ├── lang_test.c       src/lang.c      tabella italiana e tr()
+│   └── flash_test.sh     scripts/flash.sh  scritture permesse prima del ripristino USB provato
 ├── perf/
 │   ├── perf.h/.c         MEASURE e perf_report (media, limite)
 │   ├── perf_test.c       libreria con 512 libri, file delle posizioni, calcoli, effetti a schermo intero
@@ -101,7 +102,8 @@ confronto perché dipende dal disco del computer.
 
 - **eink.c, input.c, usb.c**: parlano con `/dev/fb0`, `/dev/input` e sysfs del Kindle; sul PC
   li sostituiscono `host.c` e `sim.c`. Si provano a mano (sotto).
-- **Sospensione, accensione, rc.local, flash.sh**: esistono solo sul dispositivo.
+- **Sospensione, accensione, rc.local, flash.sh**: esistono solo sul dispositivo (di `flash.sh` si prova
+  sul PC solo `guard()`, cioè dove può scrivere).
 - **Rendering vero dell'e-ink** (forme d'onda, ghosting, tempi del pannello): il simulatore
   mostra i pixel, non come li disegna il pannello.
 - **Tempi assoluti**: i limiti di `make perf` valgono per il computer che esegue i test; il

@@ -78,7 +78,7 @@ Seen on one unit: serial prefix `B00E`, USB `1949:0004`, fw 4.1.3, kernel 2.6.31
 |---|---|---|
 | No serial console (user won't solder) | so recovery must be USB-only | user decision |
 | i.MX USB serial-downloader mode, used by `imx_usb_loader` and MobileRead's "Kubrick" | **enters without soldering**: Kindle off (Lectio's power-off screen), USB cable to the computer, hold the 5-way **Down**, press **Power**, keep Down held ~15 s. The screen does not change; the computer sees USB `15a2:0052` "NS Blank CODEX" (Freescale). Out of it: hold Power ~20 s, Lectio starts again | VERIFIED (twice, Kindle 4 NT, 2026-11-29). Writing an image back through it is **not tried yet** |
-| Stage 2 (u-boot) is allowed only after step F succeeds | enforced by `RECOVERY_VERIFIED` in flash.sh | design |
+| Stage 2 (u-boot) is allowed only after an image has been written back through USB recovery | `guard()` in flash.sh refuses every raw eMMC write outside the diags kernel slot (u-boot, idme, waveform, Amazon's kernel) while `RECOVERY_VERIFIED=0` in `layout.env`; `tests/unit/flash_test.sh` checks it | design, enforced since 2026-12-01 |
 
 ## Source
 - Amazon GPL source: `https://s3.amazonaws.com/kindledownloads/Kindle_src_4.1.4_3543630001.tar.gz`. Older releases are at `https://kindle.s3.amazonaws.com/Kindle_src_<ver>.tar.gz`.
@@ -98,3 +98,4 @@ Seen on one unit: serial prefix `B00E`, USB `1949:0004`, fw 4.1.3, kernel 2.6.31
 - 2026-11-28: Kindle 4 NT (silver, fw 4.1.3) report: same layout and key codes; the power key comes as a `yoshibutton` uevent, now read by input.c. Lectio installed and working on that unit.
 - 2026-11-29: RAM from the log's `mem` lines on the Kindle 4 NT: 250 MB seen by the kernel, Lectio peaks at ~26 MB; `MUPDF_STORE` raised to 64 MB.
 - 2026-11-29: USB recovery mode entered without soldering (5-way Down + Power, cable to a computer): USB `15a2:0052` seen twice; Power held ~20 s brings Lectio back.
+- 2026-12-01: `RECOVERY_VERIFIED` gate added to flash.sh (it was described here but missing): only p1, p2 and the diags kernel slot can be written until recovery is verified.
