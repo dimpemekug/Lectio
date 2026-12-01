@@ -18,6 +18,7 @@
 #include <unistd.h>
 #include "lectio.h"
 #include "meminfo.h"
+#include "cpuboost.h"
 
 #define LOG_FILE STATE_DIR "/log.txt"
 
@@ -84,6 +85,50 @@ long prof_ms(void) { return now_ms(); }
 
 int profile_on;
 
+static long read_long(const char *path)
+{
+	FILE *f = fopen(path, "r");
+	long v = -1;
+
+	if (f) {
+		if (fscanf(f, "%ld", &v) != 1)
+			v = -1;
+		fclose(f);
+	}
+	return v;
+}
+
+/* cpuinfo_cur_freq asks the clock itself; scaling_cur_freq is what the
+ * governor last set, which hardware DVFS can change behind its back. */
+long cpu_khz(void)
+{
+	long v;
+
+	if (!CPUFREQ_DIR[0])
+		return -1;
+	v = read_long(CPUFREQ_DIR "/cpuinfo_cur_freq");
+	return v >= 0 ? v : read_long(CPUFREQ_DIR "/scaling_cur_freq");
+}
+
+/* With the profile on: the state of the hardware DVFS of the core (its
+ * file answers with a sentence) and the CPU clock, after rc.local. */
+static void power_diag(void)
+{
+	char dvfs[64] = "missing";
+	FILE *f;
+
+	if (!profile_on || !CPUFREQ_DIR[0])
+		return;
+	if ((f = fopen(DVFS_CORE_ENABLE, "r"))) {
+		if (!fgets(dvfs, sizeof dvfs, f))
+			strcpy(dvfs, "unreadable");
+		fclose(f);
+		dvfs[strcspn(dvfs, "\n")] = 0;
+	}
+	logmsg("power: dvfs_core \"%s\", cpu %ld kHz (governor's %ld)",
+	       dvfs, cpu_khz(), read_long(CPUFREQ_DIR "/scaling_cur_freq"));
+}
+
 void profile_check(void)
 {
 	int on = access(PROFILE_FILE, F_OK) == 0;
@@ -91,10 +136,12 @@ void profile_check(void)
 	if (on != profile_on)
 		logmsg("profile %s", on ? "on" : "off");
 	profile_on = on;
+	power_diag();
 }
 
 long saver_ms;
-static long last_key;                          /* last key press, or end of USB mode */
+static long last_key;
+static struct cpuboost boost;                  /* full clock while keys come in */                          /* last key press, or end of USB mode */
 
 void settings_load(void)
 {
@@ -204,6 +251,7 @@ static int sleep_now(void)
 {
 	int fd, ok;
 
+	cpuboost_off(&boost);                  /* the governor's own minimum while asleep */
 	sync();
 	if ((fd = open(SUSPEND_PATH, O_WRONLY)) < 0) {
 		logmsg("suspend: %s: %s", SUSPEND_PATH, strerror(errno));
@@ -269,6 +317,9 @@ int input_next(int timeout_ms)
 
 	if (!last_key)
 		last_key = t;
+	if (c >= 0 ? cpuboost_key(&boost, t) : cpuboost_idle(&boost, t, CPU_BOOST_MS))
+		if (profile_on)
+			logmsg("cpu boost %s", boost.on ? "on" : "off");
 	if (c < 0 && t - last_key >= SAVER_IDLE_MS) {
 		screensaver();
 		last_key = now_ms();
@@ -411,6 +462,11 @@ static int ui(int keys)
 	settings_load();
 	logmsg("lectio start");
 	profile_check();
+	if (cpuboost_init(&boost, CPUFREQ_DIR) == 0)
+		logmsg("cpufreq: %s, %s-%s kHz; a key raises the minimum to the maximum",
+		       boost.governor[0] ? boost.governor : "?", boost.min, boost.max);
+	else if (CPUFREQ_DIR[0])
+		logmsg("cpufreq: no %s or one clock only: no boost", CPUFREQ_DIR);
 	if (disp_init() || input_init())
 		logmsg("display or input init failed");
 	gfx_init();

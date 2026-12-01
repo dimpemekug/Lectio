@@ -92,13 +92,14 @@ static void put_rows(int y0, int y1)
 
 /* With profile_on, one line per refresh with its two halves: the copy to
  * fb0 (and how many rows it wrote), the ioctl, and the time since the last
- * ioctl returned. An ioctl that waits for the panel to finish the previous
+ * ioctl returned, and the CPU clock before and after (cpu_khz). An ioctl that waits for the panel to finish the previous
  * update shows as a long ioctl after a short "after". The panel's own
  * refresh goes on after the ioctl returns and is not in these times. */
 static long ioctl_done;                        /* prof_ms() when the last ioctl returned */
 
 static void put_rows_ioctl(const char *what, int y0, int y1, unsigned long req, void *arg)
 {
+	long k0 = profile_on ? cpu_khz() : -1;      /* the clock as the work starts */
 	long t0 = profile_on ? prof_ms() : 0, t1, t2;
 
 	rows_written = 0;
@@ -109,8 +110,8 @@ static void put_rows_ioctl(const char *what, int y0, int y1, unsigned long req, 
 	if (!profile_on)
 		return;
 	t2 = prof_ms();
-	logmsg("time eink %s: copy %ld ms (%d rows), ioctl %ld ms, after %ld ms",
-	       what, t1 - t0, rows_written, t2 - t1, ioctl_done ? t0 - ioctl_done : -1);
+	logmsg("time eink %s: copy %ld ms (%d rows), ioctl %ld ms, after %ld ms, cpu %ld/%ld kHz",
+	       what, t1 - t0, rows_written, t2 - t1, ioctl_done ? t0 - ioctl_done : -1, k0, cpu_khz());
 	ioctl_done = t2;
 }
 

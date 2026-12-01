@@ -25,6 +25,7 @@ void log_close(void);                          /* before unmounting the drive */
 extern int profile_on;
 void profile_check(void);
 long prof_ms(void);
+long cpu_khz(void);                            /* the CPU's clock now, from cpufreq; -1 unknown */
 #define TIMED(name, stmt) do { \
 		long t0_ = profile_on ? prof_ms() : 0; \
 		stmt; \

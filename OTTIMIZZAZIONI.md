@@ -156,6 +156,59 @@ Prossimo passo proposto: al tasto premuto portare la CPU al massimo (`scaling_mi
 ioctl dopo una pausa, e il consumo (righe `battery`). In alternativa, regolare `ondemand`
 (`sampling_rate`, `up_threshold`) in rc.local.
 
+**Terza misura: CPU al massimo a ogni tasto** (2026-12-01, `cpuboost.c`, stesso Kindle). Il
+log conferma `cpufreq: ondemand, 160000-800000 kHz` e il boost si accende al tasto e si spegne
+dopo 1 s. **Nessun effetto**: con il boost acceso le pagine costano ancora copia 33 ms + ioctl
+93 ms (11 pagine su 13 dopo una pausa, e 6 su 7 anche girandole a 1 s l'una dall'altra, con il
+boost sempre acceso). I tempi cadono su tre gradini, gli stessi con e senza boost:
+
+| Gradino | Copia (~630 righe) | ioctl pagina | Quando |
+|---|---|---|---|
+| veloce | 5–6 ms | 15–23 ms | avvio, apertura del libro, qualche pagina isolata |
+| medio | 18 ms | 45–64 ms | pagine di fila, ogni tanto |
+| lento | 33 ms | 93 ms (a volte 105–162) | quasi sempre |
+
+Il rapporto tra i gradini (~1 : 3,5 : 6) è quello di un orologio che cambia, ma non quello della
+CPU che il boost tiene al massimo. Le ipotesi rimaste: la scrittura di `scaling_min_freq` non
+cambia davvero la frequenza, oppure a rallentare è la **memoria** (lo scaling del bus e della
+DDR dell'i.MX50 a riposo), e sia la copia verso fb0 sia l'ioctl del driver dipendono dalla
+memoria più che dalla CPU. Per distinguerle serve leggere `scaling_cur_freq` (e, se esiste, lo
+stato del bus) nella riga `time eink`.
+
+**Quarta misura: la frequenza vera** (2026-12-01, `cpu A/B kHz` nelle righe `time eink`, letta
+da `cpuinfo_cur_freq` prima e dopo il refresh). La risposta è netta: **il gradino lento è la CPU
+a 160 MHz, quello veloce la CPU a 800 MHz** (copia 5 ms + ioctl 15 ms), anche con il boost acceso,
+che quindi non arriva all'orologio. Il Kindle ha `busfreq.0` e `mxc_dvfs_core.0`; la riga
+`dvfs_core enable` legge -1 perché il file risponde con una frase, non con un numero.
+
+Spiegazione più probabile: `rc.local` (1b) accende il **DVFS hardware del core**, e finché è
+attivo il driver cpufreq di Freescale ignora le richieste del governatore (anche il minimo
+alzato dal boost); il DVFS tiene la CPU a 160 MHz con poco carico e la alza solo durante il
+lavoro, troppo tardi per un refresh. Prova successiva, senza reinstallare: `.lectio/nodvfs`
+spegne il DVFS del core al rientro dall'USB, e restano `ondemand` più il boost.
+
+**Quinta misura: DVFS del core spento** (2026-12-01, `.lectio/nodvfs`, `ondemand` + boost).
+Confermato: la CPU è a 800 MHz in **tutti** i refresh, e i tempi scendono di 4–6 volte:
+
+| Passaggio | DVFS acceso | DVFS spento |
+|---|---|---|
+| pagina dopo una pausa (copia + ioctl) | 33 + 94 ms | 5–6 + 14–15 ms |
+| pagine di fila | 18–33 + 45–94 ms | 6 + 15 ms |
+| una copertina nella griglia (ioctl) | 65–67 ms | 24–25 ms |
+| due copertine (ioctl) | 195–200 ms | 69–71 ms |
+| disegno della griglia (media) | 40 ms | 6 ms |
+| apertura del libro (`prepare`) | 367 ms | 76 ms |
+| pagina successiva (`prepare next`, media) | 37 ms | 36 ms (dopo il refresh, mentre si legge) |
+
+**Decisione** (2026-12-01): `rc.local` spegne il DVFS del core (`echo 0`) invece di
+accenderlo; l'interruttore `.lectio/nodvfs` della prova è tolto, il boost resta. Con
+`.lectio/profile` il log scrive ancora una riga `power: dvfs_core "…"` con lo stato e la
+frequenza, e `cpu A/B kHz` in ogni riga `time eink`.
+
+Resta da vedere il consumo: il DVFS del core serve a risparmiare. Con `ondemand` la CPU
+dovrebbe comunque scendere a 160 MHz a riposo (e la sospensione non cambia), ma va
+controllato con una lettura lunga.
+
 **4.8, versione scelta** (2026-11-29): durante «Preparo le copertine» Indietro («Più tardi»)
 ferma la preparazione dopo il libro in corso. I libri rimasti si vedono con il nome del file
 (grigio nella griglia) e l'indice li segna senza titolo, così la scansione seguente (avvio o

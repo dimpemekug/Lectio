@@ -33,6 +33,7 @@ tests/
 │   ├── meminfo_test.c    src/meminfo.c   memoria libera e uso di Lectio per il log
 │   ├── notes_test.c      src/notes.c     ordine dei link, ritorno, parole, evidenziazioni, ritagli
 │   ├── lang_test.c       src/lang.c      tabella italiana e tr()
+│   ├── cpuboost_test.c   src/cpuboost.c  CPU al massimo dopo un tasto, minimo di nuovo dopo la pausa
 │   └── flash_test.sh     scripts/flash.sh  scritture permesse prima del ripristino USB provato
 ├── perf/
 │   ├── perf.h/.c         MEASURE e perf_report (media, limite)

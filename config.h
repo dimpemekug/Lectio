@@ -158,6 +158,17 @@
 #ifndef KEY_REPEAT_MS
 #define KEY_REPEAT_MS       180    /* ignore repeats faster than this */
 #endif
+/* cpuboost.c: a key puts the CPU at full clock, this long without keys
+ * lets the ondemand governor clock it down again. "" = never (PC builds). */
+#define CPU_BOOST_MS        1000
+/* The i.MX50's hardware DVFS of the core: rc.local turns it off; the
+ * profile lines say what it reports (OTTIMIZZAZIONI.md, fifth measurement). */
+#define DVFS_CORE_ENABLE    "/sys/devices/platform/mxc_dvfs_core.0/enable"
+#ifdef HOST
+#define CPUFREQ_DIR         ""
+#else
+#define CPUFREQ_DIR         "/sys/devices/system/cpu/cpu0/cpufreq"
+#endif
 #ifndef KEY_REPEAT_NAV_MS
 #define KEY_REPEAT_NAV_MS   140    /* the same for the 5-way arrows: holding one moves
                                       through menus, lists and boards quicker; page

@@ -55,6 +55,11 @@ v1.3-chess down is **minios** by ywtak (https://github.com/ywtak/minos), kept he
   inverted to fb0 four pixels at a time; Lectio's own code is built with -O2.
 - Holding a 5-way arrow moves through menus, lists and game boards quicker: arrows repeat
   every 140 ms (`KEY_REPEAT_NAV_MS`), page keys keep 180 ms.
+- Page turns, the cover grid and opening a book are 4–6 times quicker: rc.local no longer
+  turns on the i.MX50's hardware DVFS of the core, which kept the CPU at 160 MHz through
+  every refresh (a page cost ~125 ms of copy and driver time, now ~20 ms). The ondemand
+  governor still clocks it down when idle, and a key puts the CPU at full clock for a second
+  (`cpuboost.c`).
 - With an empty `.lectio/profile` on the drive the log gets "time" lines for the slow steps
   (page rendering, page counting, saving the position, refresh, scan, sorting, cover grid,
   covers), to measure on the Kindle; without it nothing is written.

@@ -39,7 +39,7 @@ KGCC    = $(TRUSTY)/usr/bin/arm-linux-gnueabi-gcc
 KBUILD  = sudo sh -c 'mkdir -p $(TRUSTY)/minos && { mountpoint -q $(TRUSTY)/minos || mount --bind $(TOP) $(TRUSTY)/minos; } && chroot $(TRUSTY) /bin/sh /minos/scripts/kbuild.sh $$0 $$1'
 CFLAGS  = -std=gnu11 -O2 -Wall -Wextra -Wno-unused-parameter -Ithird_party/mupdf/include
 SRC     = src/main.c src/browse.c src/lang.c src/settings.c src/gfx.c src/library.c src/reader.c src/pos.c \
-          src/libmeta.c src/bookcalc.c src/draw.c src/keys.c src/refresh.c src/meminfo.c src/notes.c \
+          src/libmeta.c src/bookcalc.c src/draw.c src/keys.c src/refresh.c src/meminfo.c src/notes.c src/cpuboost.c \
           src/games.c src/sudoku.c src/checkers.c src/chess.c
 DEV_SRC = src/eink.c src/input.c src/usb.c
 MUPDF_FLAGS = build=release shared=no HAVE_X11=no HAVE_GLUT=no HAVE_CURL=no \
@@ -119,7 +119,7 @@ run-sim: build/lectio-sim
 TEST_CC  = $(CC) -std=gnu11 -O2 -Wall -Wextra -Wno-unused-parameter
 TEST_HDR = $(wildcard src/*.h tests/support/*.h) config.h
 SUPPORT  = tests/support/check.c tests/support/tmpdir.c
-UNIT     = pos settings games library bookcalc draw keys lang refresh meminfo notes
+UNIT     = pos settings games library bookcalc draw keys lang refresh meminfo notes cpuboost
 UNIT_BIN = $(UNIT:%=build/tests/%_test)
 
 .PHONY: test perf e2e e2e-update test-all
@@ -138,6 +138,7 @@ build/tests/lang_test: tests/unit/lang_test.c src/lang.c $(SUPPORT) $(TEST_HDR)
 build/tests/refresh_test: tests/unit/refresh_test.c src/refresh.c src/draw.c $(SUPPORT) $(TEST_HDR)
 build/tests/meminfo_test: tests/unit/meminfo_test.c src/meminfo.c $(SUPPORT) $(TEST_HDR)
 build/tests/notes_test: tests/unit/notes_test.c src/notes.c $(SUPPORT) $(TEST_HDR)
+build/tests/cpuboost_test: tests/unit/cpuboost_test.c src/cpuboost.c $(SUPPORT) $(TEST_HDR)
 $(UNIT_BIN):
 	@mkdir -p build/tests
 	$(TEST_CC) $(filter %.c,$^) -o $@

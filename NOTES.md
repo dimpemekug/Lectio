@@ -57,7 +57,7 @@ Confirm with `./Lectio keys` over SSH on stock firmware (or create `.lectio/keys
 | Charging gate | `arcotg_udc` only charges if the battery id is in `tequila_valid_ids` {12, 76, 140, 204} | DOC (`battery_id.h`): check `battery` section |
 | Driver modules (all `=m`, must be loaded by `/etc/modules`) | e-ink: `eink_fb_waveform eink_fb_hal eink_fb_shim eink_fb_hal_fslepdc mxc_epdc_fb`; keys: `mxc_keyb tequila_keypad fiveway`; USB: `arcotg_udc g_file_storage` | DOC (our build): order from `modules` section |
 | Suspend to RAM | screensaver writes `mem` to `/sys/power/state` (`SUSPEND_PATH`); power key wakes; log shows `suspend: resumed` or the error | DOC (stock powerd does the same): TBD |
-| CPU idle clocking | rc.local sets cpufreq `ondemand` and `mxc_dvfs_core.0/enable` if present | DOC: TBD |
+| CPU clocking | cpufreq 160–800 MHz, governor `ondemand` (set by rc.local); Lectio raises `scaling_min_freq` to the maximum for 1 s after each key (`cpuboost.c`). The hardware DVFS of the core (`mxc_dvfs_core.0/enable`, also `busfreq.0` present) is turned **off** by rc.local: while on, the cpufreq driver ignores the governor and the CPU sat at 160 MHz through every refresh (page ~125 ms instead of ~20) | VERIFIED (Kindle 4 NT, 2026-12-01, OTTIMIZZAZIONI.md); battery use without DVFS not yet measured |
 | User storage size | 1.45 GB FAT32, label `Kindle` | VERIFIED (Windows) |
 | USBNetwork hack addresses | Kindle 192.168.15.244, PC 192.168.15.201 | DOC (hack default; check its config) |
 
@@ -99,3 +99,4 @@ Seen on one unit: serial prefix `B00E`, USB `1949:0004`, fw 4.1.3, kernel 2.6.31
 - 2026-11-29: RAM from the log's `mem` lines on the Kindle 4 NT: 250 MB seen by the kernel, Lectio peaks at ~26 MB; `MUPDF_STORE` raised to 64 MB.
 - 2026-11-29: USB recovery mode entered without soldering (5-way Down + Power, cable to a computer): USB `15a2:0052` seen twice; Power held ~20 s brings Lectio back.
 - 2026-12-01: `RECOVERY_VERIFIED` gate added to flash.sh (it was described here but missing): only p1, p2 and the diags kernel slot can be written until recovery is verified.
+- 2026-12-01: slow refreshes traced to the hardware DVFS of the core (CPU at 160 MHz during refreshes); rc.local now turns it off, and a page turn costs ~20 ms of Lectio's time instead of ~125.

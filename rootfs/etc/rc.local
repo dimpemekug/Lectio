@@ -8,10 +8,15 @@ grep -v '^#' /etc/modules | while read m args; do
 	[ -n "$m" ] && insmod /lib/modules/$m.ko $args 2>/dev/null
 done
 
-# 1b. No powerd here: let the CPU clock down when idle. Either file may be
+# 1b. No powerd here: the ondemand governor clocks the CPU down when idle,
+#     and Lectio raises it to full clock for a second after each key
+#     (cpuboost.c). The i.MX50's hardware DVFS of the core stays OFF: while it
+#     runs, the cpufreq driver ignores the governor, and it held the CPU at
+#     160 MHz through every refresh (a page cost ~125 ms instead of ~20;
+#     OTTIMIZZAZIONI.md, fourth and fifth measurement). Either file may be
 #     missing on this kernel (NOTES.md).
 echo ondemand > /sys/devices/system/cpu/cpu0/cpufreq/scaling_governor 2>/dev/null
-echo 1 > /sys/devices/platform/mxc_dvfs_core.0/enable 2>/dev/null
+echo 0 > /sys/devices/platform/mxc_dvfs_core.0/enable 2>/dev/null
 
 # 2. The diags system is removed; this file would make the next boot jump
 #    to its empty kernel slot.
