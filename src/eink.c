@@ -88,14 +88,21 @@ static void put_rows(int y0, int y1)
 		fb_known = 1;
 }
 
+static void flush(int full)
+{
+	put_rows(0, yres);
+	if (ioctl(fd, FBIO_EINK_UPDATE_DISPLAY, full ? FX_UPDATE_FULL : FX_UPDATE_PARTIAL))
+		logmsg("eink: update failed: %s", strerror(errno));
+}
+
+/* The time is the copy to fb0 and the ioctl, not the panel's own refresh,
+ * which goes on after the ioctl returns. */
 void disp_flush(int full)
 {
 	disp_note(0, 0, SCREEN_W, SCREEN_H);
 	if (fd < 0)
 		return;
-	put_rows(0, yres);
-	if (ioctl(fd, FBIO_EINK_UPDATE_DISPLAY, full ? FX_UPDATE_FULL : FX_UPDATE_PARTIAL))
-		logmsg("eink: update failed: %s", strerror(errno));
+	TIMED(full ? "disp_flush full" : "disp_flush", flush(full));
 }
 
 /* update_area_t from Lab126's linux/einkfb.h; x2/y2 are exclusive. */

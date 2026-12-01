@@ -28,7 +28,7 @@ tests/
 │   ├── library_test.c    src/libmeta.c   formati, copertina dell'OPF, ordinamenti, gruppi, cartelle
 │   ├── bookcalc_test.c   src/bookcalc.c  pagine, percentuali, tempo rimasto, conteggi, segnalibri
 │   ├── draw_test.c       src/draw.c      forme, ritagli, retino, inversione, modalità notte
-│   ├── keys_test.c       src/keys.c      codici dei tasti e filtro delle ripetizioni
+│   ├── keys_test.c       src/keys.c      codici dei tasti, filtro delle ripetizioni (frecce più rapide)
 │   ├── refresh_test.c    src/refresh.c   refresh solo di ciò che è cambiato, con un pannello finto
 │   ├── meminfo_test.c    src/meminfo.c   memoria libera e uso di Lectio per il log
 │   ├── notes_test.c      src/notes.c     ordine dei link, ritorno, parole, evidenziazioni, ritagli
@@ -128,5 +128,9 @@ Dopo un'installazione (`make release`, INSTALL.md), con un libro lungo e uno PDF
 6. **Spegnimento**: la schermata di spegnimento resta sul pannello; la riaccensione torna
    alla Home con l'ultimo libro.
 7. **Lingua**: Impostazioni → Lingua → Italiano cambia subito tutte le schermate.
-8. **Tempi**: in `.lectio/log.txt` non compaiono righe `slow turn` sopra i 400 ms nella
-   lettura normale.
+8. **Frecce**: tenendo premuta una freccia in un elenco lungo la selezione scorre più rapida
+   di prima, senza saltare righe; i tasti pagina nel lettore non girano due pagine per volta.
+9. **Profilo**: con un file vuoto `.lectio/profile` sul disco il log ha righe `time …`;
+   togliendolo (e dopo l'USB) non ne compaiono più.
+10. **Tempi**: in `.lectio/log.txt` non compaiono righe `slow turn` sopra i 400 ms nella
+    lettura normale.

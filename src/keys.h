@@ -8,7 +8,9 @@ enum key { KNONE, KUP, KDOWN, KLEFT, KRIGHT, KOK, KNEXT, KPREV, KHOME, KPOWER, K
 
 int key_from_code(int code);                   /* enum key; KNONE for an unknown code */
 
-/* Repeats of the same key closer than KEY_REPEAT_MS are dropped. */
+/* Repeats of the same key closer than key_repeat_ms() are dropped:
+ * KEY_REPEAT_NAV_MS for the 5-way arrows, KEY_REPEAT_MS for the rest. */
+int key_repeat_ms(int code);
 struct key_filter { long last; int last_code; };
 #define KEY_FILTER_INIT { 0, -1 }
 int key_filter(struct key_filter *f, int code, long now_ms);   /* 1 = keep the press */

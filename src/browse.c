@@ -37,7 +37,8 @@ void browse_rescan(void)
 {
 	const char *last;
 
-	n_all = lib_scan(all, MAX_BOOKS);
+	profile_check();                           /* .lectio/profile may have come over USB */
+	TIMED("lib_scan", n_all = lib_scan(all, MAX_BOOKS));
 	last = lib_last_read();                    /* POS_FILE changes only around a rescan */
 	snprintf(last_read, sizeof last_read, "%s", last ? last : "");
 	scanned = 1;
@@ -476,7 +477,7 @@ int library_run(void)
 		char lk[32];
 		snprintf(lk, sizeof lk, "L %d %d %d", scan_gen, tab, set.reverse);
 		if (list_stale(lk)) {                  /* sorting copies every book: not per key */
-			n_list = lib_sorted(all, n_all, tab, set.reverse, list);
+			TIMED("lib_sorted", n_list = lib_sorted(all, n_all, tab, set.reverse, list));
 			build_groups(tab);
 		}
 		if (keep[0]) {                         /* find the book again after a change */
@@ -498,7 +499,7 @@ int library_run(void)
 		else if (grouped)
 			draw_rows(1, n_groups, tabs_focus ? -1 : sel, group_title, NULL, group_note);
 		else if (grid)
-			lib_draw_grid(list, n_list, tabs_focus ? -1 : sel);
+			TIMED("lib_draw_grid", lib_draw_grid(list, n_list, tabs_focus ? -1 : sel));
 		else
 			draw_rows(1, n_list, tabs_focus ? -1 : sel, row_title, row_author, row_note);
 		gfx_hints(grouped || tab == SORT_RECENT ? "Home" : "Groups", tabs_focus ? "Reverse" : "Open",

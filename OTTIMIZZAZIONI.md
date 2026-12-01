@@ -80,6 +80,25 @@ Restano fuori, perché vanno decisi o misurati sul pannello: **1.4** (flash in m
 **1.5** (forme d'onda MXCFB), **2.1** con un thread, **2.5** (con tre pagine pronte la cache dei
 riquadri PDF serve poco), **4.8** nella forma completa (copertine nuove preparate in pausa).
 
+Sesto giro (2026-12-01), le piccole; provato con la build PC, i test unitari ed e2e e la
+build ARM (non ancora sul Kindle):
+- **7** le frecce del 5-way si ripetono ogni 140 ms (`KEY_REPEAT_NAV_MS`), i tasti pagina
+  restano a 180 ms (`KEY_REPEAT_MS`): la regola è per tasto, non per schermata, così vale
+  anche nei giochi e nella scelta dei link.
+- **Come misurare, punto 1**: `TIMED("nome", istruzione)` in `lectio.h`. Con
+  `.lectio/profile` sul disco (letto all'avvio e a ogni nuova scansione, quindi anche dopo
+  l'USB) il log scrive `time nome: N ms` per `prepare`, `prepare next/prev`, `count_step`,
+  `save_position`, `disp_flush` (copia verso fb0 e ioctl, non il refresh del pannello),
+  `lib_scan`, `lib_sorted`, `lib_draw_grid`, `cover_make`.
+- **8, `-flto`**: con zig 0.13 il binario esce identico byte per byte, con o senza; un
+  guadagno vero vorrebbe anche MuPDF ricompilato con LTO, e il binario (13 MB) è fatto
+  soprattutto di font. Lasciato.
+- **8, font di MuPDF**: lasciati. `TOFU_NOTO` toglie anche Noto Sans Symbols2 (i pezzi degli
+  scacchi diventerebbero lettere) e il Noto Serif usato per greco e cirillico; `TOFU_SIL`
+  toglie Charis SIL, il font del testo degli EPUB.
+- Restano **5.5** (guadagno ~1 ms, solo se si tocca già `show()`) e un'IA degli scacchi più
+  forte (tabella di trasposizione: non è un lavoro piccolo).
+
 **4.8, versione scelta** (2026-11-29): durante «Preparo le copertine» Indietro («Più tardi»)
 ferma la preparazione dopo il libro in corso. I libri rimasti si vedono con il nome del file
 (grigio nella griglia) e l'indice li segna senza titolo, così la scansione seguente (avvio o

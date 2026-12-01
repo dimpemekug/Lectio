@@ -18,6 +18,19 @@ extern fz_context *ctx;
 /* main.c */
 void mem_log(const char *when);                /* a "mem" line: free memory, lectio's use and peak */
 void log_close(void);                          /* before unmounting the drive */
+/* Profiling: with PROFILE_FILE on the drive (checked at start and after
+ * every rescan, so after USB too), TIMED("name", statement) logs
+ * "time name: N ms" around the statement; without it, only a test of
+ * profile_on. For a value: TIMED("lib_scan", n = lib_scan(b, max)). */
+extern int profile_on;
+void profile_check(void);
+long prof_ms(void);
+#define TIMED(name, stmt) do { \
+		long t0_ = profile_on ? prof_ms() : 0; \
+		stmt; \
+		if (profile_on) \
+			logmsg("time %s: %ld ms", name, prof_ms() - t0_); \
+	} while (0)
 int input_next(int timeout_ms);                /* enum key, KNONE on timeout; runs the screensaver */
 extern long saver_ms;                          /* total time spent in the screensaver */
 

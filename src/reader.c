@@ -1384,7 +1384,7 @@ static int view_show(fz_location loc, int old)
 	if (i >= 0)
 		return i;
 	i = view_free(old, -1);
-	prepare(loc, &vw[i]);
+	TIMED("prepare", prepare(loc, &vw[i]));
 	return i;
 }
 
@@ -1405,9 +1405,9 @@ static void views_ahead(int c)
 	ia = same(next, loc) ? c : view_find(next);
 	ib = same(prev, loc) ? c : view_find(prev);
 	if (ia < 0)                                /* first the page after: the usual way */
-		prepare(next, &vw[ia = view_free(c, ib)]);
+		TIMED("prepare next", prepare(next, &vw[ia = view_free(c, ib)]));
 	if (ib < 0)
-		prepare(prev, &vw[view_free(c, ia)]);
+		TIMED("prepare prev", prepare(prev, &vw[view_free(c, ia)]));
 }
 
 /* Which way key turns the page: 1 forward, -1 back, 0 neither. */
@@ -1499,7 +1499,7 @@ int reader_run(const char *name)
 				logmsg("slow turn %d/%d: %d ms", loc.chapter, loc.page, ms_now() - t0);
 			views_ahead(c);                    /* the next and previous pages, while this one is read */
 			if (moved)
-				save_position(loc);
+				TIMED("save_position", save_position(loc));
 			moved = 0;
 		}
 		/* wait for a key; meanwhile count the pages of one chapter at a time.
@@ -1513,7 +1513,9 @@ int reader_run(const char *name)
 				break;
 			if (R.all_counted || left > 0)
 				continue;
-			if (count_step() && set.status_bar) {   /* page numbers are known now */
+			int counted;
+			TIMED("count_step", counted = count_step());
+			if (counted && set.status_bar) {   /* page numbers are known now */
 				status_bar(vw[c].loc);
 				disp_area(0, SCREEN_H - STATUS_H, SCREEN_W, STATUS_H);
 			}

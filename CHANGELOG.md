@@ -53,8 +53,16 @@ v1.3-chess down is **minios** by ywtak (https://github.com/ywtak/minos), kept he
 - Only the rows that changed are written to the framebuffer; night mode runs in one pass.
 - Interface text reuses one MuPDF pixmap and cuts long titles by halving; the screen is
   inverted to fb0 four pixels at a time; Lectio's own code is built with -O2.
+- Holding a 5-way arrow moves through menus, lists and game boards quicker: arrows repeat
+  every 140 ms (`KEY_REPEAT_NAV_MS`), page keys keep 180 ms.
+- With an empty `.lectio/profile` on the drive the log gets "time" lines for the slow steps
+  (page rendering, page counting, saving the position, refresh, scan, sorting, cover grid,
+  covers), to measure on the Kindle; without it nothing is written.
 
 ### Fixed
+- `flash.sh` refuses any raw eMMC write outside the diags kernel slot (u-boot, idme data,
+  waveform, Amazon's kernel) until `RECOVERY_VERIFIED=1` in `layout.env`; NOTES.md described
+  this gate but the script did not have it.
 - Deleting a book left its cover in the cache.
 - An empty library showed only half of its message; it now says in two lines to copy EPUB,
   MOBI, FB2, TXT or PDF books onto the drive.

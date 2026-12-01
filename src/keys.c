@@ -22,9 +22,18 @@ int key_from_code(int code)
 	return KNONE;
 }
 
+int key_repeat_ms(int code)
+{
+	switch (code) {
+	case K_UP: case K_DOWN: case K_LEFT: case K_RIGHT:
+		return KEY_REPEAT_NAV_MS;
+	}
+	return KEY_REPEAT_MS;
+}
+
 int key_filter(struct key_filter *f, int code, long now_ms)
 {
-	if (code == f->last_code && now_ms - f->last < KEY_REPEAT_MS)
+	if (code == f->last_code && now_ms - f->last < key_repeat_ms(code))
 		return 0;
 	f->last = now_ms;
 	f->last_code = code;

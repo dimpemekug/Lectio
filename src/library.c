@@ -290,7 +290,7 @@ int lib_scan(struct book *b, int max)
 			break;
 		}
 		covers_progress(i, todo, base ? base + 1 : k->name);
-		cover_make(k->name);
+		TIMED("cover_make", cover_make(k->name));
 		if (cover_read(k->name, k->title, sizeof k->title, k->author, sizeof k->author, &w, &h, NULL))
 			k->no_cover = 0;
 	}
@@ -431,7 +431,7 @@ static const uint8_t *cover_pixels(const struct book *b, int *w, int *h)
 		}
 	px = NULL;
 	if (!cover_read(b->name, t, sizeof t, a, sizeof a, w, h, &px)) {
-		cover_make(b->name);                   /* the cache was emptied: make it again, once */
+		TIMED("cover_make", cover_make(b->name));   /* the cache was emptied: make it again, once */
 		if (!cover_read(b->name, t, sizeof t, a, sizeof a, w, h, &px))
 			px = NULL;
 	}

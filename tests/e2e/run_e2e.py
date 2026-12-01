@@ -728,6 +728,20 @@ class Sistema(E2E):
         self.assertEqual([l.split(":")[0] for l in mem], ["mem start", "mem book open", "mem book closed"])
         self.assertIn("available 165 MB of 249", mem[0])
 
+    def test_tempi_nel_log_con_profile(self):
+        """Con .lectio/profile il log riporta i tempi dei passaggi lenti; senza, nessuno"""
+        def times(s):
+            return {l.split(" ", 2)[2].split(":")[0] for l in (s.read(".lectio/log.txt") or "").splitlines()
+                    if l.split(" ", 2)[1:2] == ["time"]}
+        s = self.session()
+        s.press("ee" + "n" * 10)
+        self.assertEqual(times(s), set(), "tempi nel log senza .lectio/profile")
+        s = self.session(prepare=lambda s: s.write(".lectio/profile", ""))
+        s.press("ee" + "n" * 10)
+        got = times(s)
+        for name in ("lib_scan", "lib_sorted", "prepare", "prepare next", "save_position"):
+            self.assertIn(name, got)
+
     def test_spegnimento(self):
         """Il tasto di accensione spegne Lectio lasciando la sua schermata"""
         s = self.session()

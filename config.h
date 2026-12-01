@@ -151,12 +151,17 @@
 #define STOCK_SAVER_DIR     "/usr/share/screensavers"   /* Amazon's, from the backup (mkrootfs.sh) */
 #endif
 
-/* timing. COUNT_IDLE_MS, SAVER_IDLE_MS and KEY_REPEAT_MS can be set from the
+/* timing. COUNT_IDLE_MS, SAVER_IDLE_MS and KEY_REPEAT_MS/_NAV_MS can be set from the
  * command line: the e2e build (Makefile) shortens them. */
 #define POLL_MS             1000   /* how often to check the USB cable */
 #define USB_CHECK_MS        500    /* usb_online() reads sysfs at most this often */
 #ifndef KEY_REPEAT_MS
 #define KEY_REPEAT_MS       180    /* ignore repeats faster than this */
+#endif
+#ifndef KEY_REPEAT_NAV_MS
+#define KEY_REPEAT_NAV_MS   140    /* the same for the 5-way arrows: holding one moves
+                                      through menus, lists and boards quicker; page
+                                      keys keep KEY_REPEAT_MS */
 #endif
 
 /* e-ink: Lab126 eink_fb shim owns /dev/fb0 (linux/einkfb.h) */
@@ -217,6 +222,7 @@
 #define HIDDEN_FILES        { "My Clippings.txt", "I miei ritagli.txt", "You are Jailbroken.txt" }
 #define PAGES_FILE          STATE_DIR "/pages"    /* page counts per chapter, per layout */
 #define LIBRARY_INDEX       STATE_DIR "/library"  /* the last scan: Home at start without scanning */
+#define PROFILE_FILE        STATE_DIR "/profile"  /* present: TIMED() lines in the log (lectio.h) */
 #define COVER_DIR           STATE_DIR "/covers"
 #define SUDOKU_SAVE         STATE_DIR "/sudoku"
 #define CHECKERS_SAVE       { STATE_DIR "/checkers-vs", STATE_DIR "/checkers-2p" }

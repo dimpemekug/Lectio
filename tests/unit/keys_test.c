@@ -40,6 +40,23 @@ static void ripetizioni_troppo_vicine(void)
 	CHECK(key_filter(&f, K_NEXT, 1000 + KEY_REPEAT_MS));
 }
 
+static void frecce_piu_rapide(void)
+{
+	struct key_filter f = KEY_FILTER_INIT;
+
+	CHECK(KEY_REPEAT_NAV_MS < KEY_REPEAT_MS);
+	CHECK_EQ_INT(key_repeat_ms(K_UP), KEY_REPEAT_NAV_MS);
+	CHECK_EQ_INT(key_repeat_ms(K_RIGHT), KEY_REPEAT_NAV_MS);
+	CHECK_EQ_INT(key_repeat_ms(K_NEXT), KEY_REPEAT_MS);
+	CHECK_EQ_INT(key_repeat_ms(K_SELECT), KEY_REPEAT_MS);
+	/* holding Down: a repeat after KEY_REPEAT_NAV_MS passes, where a page key would not */
+	CHECK(key_filter(&f, K_DOWN, 1000));
+	CHECK(!key_filter(&f, K_DOWN, 1000 + KEY_REPEAT_NAV_MS - 1));
+	CHECK(key_filter(&f, K_DOWN, 1000 + KEY_REPEAT_NAV_MS));
+	CHECK(key_filter(&f, K_NEXT, 5000));
+	CHECK(!key_filter(&f, K_NEXT, 5000 + KEY_REPEAT_NAV_MS));
+}
+
 static void tasti_diversi_passano_sempre(void)
 {
 	struct key_filter f = KEY_FILTER_INIT;
@@ -75,6 +92,7 @@ int main(void)
 	RUN("Tastiera, volume e codici sconosciuti non fanno nulla", tasti_sconosciuti);
 	RUN("Le ripetizioni dello stesso tasto più vicine di KEY_REPEAT_MS si scartano",
 	    ripetizioni_troppo_vicine);
+	RUN("Tenendo premuta una freccia si scorre più rapido che con i tasti pagina", frecce_piu_rapide);
 	RUN("Tasti diversi passano anche se vicini", tasti_diversi_passano_sempre);
 	RUN("Il primo tasto passa sempre", il_primo_tasto_passa);
 	RUN("Tasti in coda con i loro tempi veri non sono scambiati per ripetizioni", tasti_in_coda);

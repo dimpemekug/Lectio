@@ -155,7 +155,7 @@ perf: build/tests/perf_test build/tests/render_perf
 
 # the e2e build: the PC backend with short delays, so a session runs in seconds
 # (the real delays are covered by the unit tests); the SDL simulator alike
-E2E_FLAGS = -DHOST -DKEY_REPEAT_MS=0 -DCOUNT_IDLE_MS=50 -DSAVER_IDLE_MS=4000
+E2E_FLAGS = -DHOST -DKEY_REPEAT_MS=0 -DKEY_REPEAT_NAV_MS=0 -DCOUNT_IDLE_MS=50 -DSAVER_IDLE_MS=4000
 build/lectio-e2e: $(SRC) src/host.c $(wildcard src/*.h) config.h $(MUPDF_HOST)
 	$(CC) $(E2E_FLAGS) $(CFLAGS) $(SRC) src/host.c $(MUPDF_HOST) $(HOST_CXXLIB) -lm -o $@
 build/lectio-sim-e2e: $(SRC) src/sim.c $(wildcard src/*.h) config.h $(MUPDF_HOST)

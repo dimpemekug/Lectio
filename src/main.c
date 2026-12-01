@@ -80,6 +80,19 @@ static long now_ms(void)
 	return ts.tv_sec * 1000L + ts.tv_nsec / 1000000;
 }
 
+long prof_ms(void) { return now_ms(); }
+
+int profile_on;
+
+void profile_check(void)
+{
+	int on = access(PROFILE_FILE, F_OK) == 0;
+
+	if (on != profile_on)
+		logmsg("profile %s", on ? "on" : "off");
+	profile_on = on;
+}
+
 long saver_ms;
 static long last_key;                          /* last key press, or end of USB mode */
 
@@ -397,6 +410,7 @@ static int ui(int keys)
 	lang_init();
 	settings_load();
 	logmsg("lectio start");
+	profile_check();
 	if (disp_init() || input_init())
 		logmsg("display or input init failed");
 	gfx_init();
