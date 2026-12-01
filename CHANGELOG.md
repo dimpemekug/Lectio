@@ -1,11 +1,52 @@
 # Changelog
 
-Newest first. Lectio 2.0 is the first version under the name Lectio; everything from
-v1.3-chess down is **minios** by ywtak (https://github.com/ywtak/minos), kept here as written.
+Newest first. Lectio 1.0 is the first version under the name Lectio; everything from
+"minios — Unreleased" down is **minios** by ywtak (https://github.com/ywtak/minos), kept here
+as written.
 
-## Unreleased
+## Lectio 1.0 — 2026-12-01
 
-### New (after CrossPoint)
+The first release of Lectio, renamed from minios. On first start the drive folders
+`minios-flash` and `.minios` become `lectio-flash` and `.lectio`, with everything in them.
+Screenshots of the interface in `docs/screenshots/`, made with public-domain books from
+Standard Ebooks.
+
+Tested on the Kindle 4 NT (the only unit Lectio has run on): install through `DO_INSTALL`,
+keys, reading, page numbers, position after the sleep screen, power off and USB, USB drive
+with a new book, language.
+
+### Interface (after CrossPoint's RoundedRaff theme)
+- **Home**: the book being read in a large cover tile with its progress; Continue reading,
+  Library, Folders, Games, Settings; key hints for the Kindle's keys.
+- **Library**: Recent / Title / Author tabs, reversible order, list or covers, letter and
+  author groups, a progress bar on every started book, "finished" marks.
+- **Book options**: information, mark as finished, remove from recents, delete.
+- **Folders**, **Settings** as lists; rounded popups; status screens for USB, power off and
+  preparing covers (with a progress bar).
+- **Italian and English** (Settings → Language).
+
+### Reader
+- Book menu: contents, go to %, bookmarks, time left, text, night mode, status bar,
+  screenshot.
+- Text: font size, typeface, alignment, margins (narrow lines text up with the cover), line
+  spacing, the book's own style. Positions survive every change.
+- Status bar with chapter, page / total (counted while you read) and percentage, and the
+  time left at your measured reading speed.
+- 5-way left/right jump between chapters.
+- Night mode, readable on e-ink (bolder strokes, a full refresh per page).
+- MOBI, FB2 and TXT open directly.
+- EPUB covers come from the book's metadata (EPUB 3 `cover-image` or EPUB 2 `meta name="cover"`),
+  so books whose first page is a title page still show their real cover.
+
+### System
+- Sleep screen: the book's cover while reading, Amazon's own pictures elsewhere (copied from
+  your backup by the build).
+- Deep sleep is off by default: resuming without Amazon's powerd hung the Kindle 4.
+  The panel is now left to finish before suspend or power off.
+- The Kindle 4's power key (a kernel uevent, not an input key) works.
+- `make run-sim`: an SDL simulator; builds on macOS.
+
+### Notes, highlights and folders (after CrossPoint)
 - **Notes and links** in the book menu: the 5-way picks a link on the page, OK follows it
   (a footnote, the contents of a book), Back comes back to the page left.
 - **Highlights**: "Highlight" in the book menu chooses a passage word by word; it stays on the
@@ -87,46 +128,6 @@ v1.3-chess down is **minios** by ywtak (https://github.com/ywtak/minos), kept he
   (shapes, night mode), `keys.c` (key codes, repeat filter); `lang.c` no longer needs MuPDF.
 - `make host` and the simulator can be driven by tests (`LECTIO_E2E`, `LECTIO_FRAMES`,
   `LECTIO_SIM_KEYS`, `LECTIO_SIM_SHOT`); the Kindle build does not use them.
-
-## Lectio 2.0 — 2026-11-28
-
-Screenshots of the new interface in `docs/screenshots/`, made with public-domain books from
-Standard Ebooks.
-
-Renamed from minios. On first start the drive folders `minios-flash` and `.minios`
-become `lectio-flash` and `.lectio`, with everything in them.
-
-### Interface (after CrossPoint's RoundedRaff theme)
-- **Home**: the book being read in a large cover tile with its progress; Continue reading,
-  Library, Folders, Games, Settings; key hints for the Kindle's keys.
-- **Library**: Recent / Title / Author tabs, reversible order, list or covers, letter and
-  author groups, a progress bar on every started book, "finished" marks.
-- **Book options**: information, mark as finished, remove from recents, delete.
-- **Folders**, **Settings** as lists; rounded popups; status screens for USB, power off and
-  preparing covers (with a progress bar).
-- **Italian and English** (Settings → Language).
-
-### Reader
-- Book menu: contents, go to %, bookmarks, time left, text, night mode, status bar,
-  screenshot.
-- Text: font size, typeface, alignment, margins (narrow lines text up with the cover), line
-  spacing, the book's own style. Positions survive every change.
-- Status bar with chapter, page / total (counted while you read) and percentage, and the
-  time left at your measured reading speed.
-- 5-way left/right jump between chapters.
-- Night mode, readable on e-ink (bolder strokes, a full refresh per page).
-- MOBI, FB2 and TXT open directly.
-- EPUB covers come from the book's metadata (EPUB 3 `cover-image` or EPUB 2 `meta name="cover"`),
-  so books whose first page is a title page still show their real cover.
-
-### System
-- Sleep screen: the book's cover while reading, Amazon's own pictures elsewhere (copied from
-  your backup by the build).
-- Deep sleep is off by default: resuming without Amazon's powerd hung the Kindle 4.
-  The panel is now left to finish before suspend or power off.
-- The Kindle 4's power key (a kernel uevent, not an input key) works.
-- MuPDF's cache capped at 32 MB.
-- `make run-sim`: an SDL simulator; builds on macOS.
 
 ## minios — Unreleased
 

@@ -93,7 +93,7 @@ The build and the backup both run in Ubuntu under WSL2.
 
 ## 5. Build Lectio
 
-Build the latest Lectio from the `main` branch you cloned in step 4. The tags `v1.0-bare` … `v1.3-chess` in the repository are **minios** releases, kept for history: checking one out builds minios, not Lectio.
+Build Lectio from the `main` branch you cloned in step 4, or from a release tag (`v1.0` is the first). minios's own tags (`v1.0-bare` … `v1.3-chess`) are in the minios repository, not here.
 
 ```sh
 cd ~/Lectio
