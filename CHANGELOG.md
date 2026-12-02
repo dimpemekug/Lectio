@@ -4,31 +4,51 @@ Newest first. Lectio 1.0 is the first version under the name Lectio; everything 
 "minios — Unreleased" down is **minios** by ywtak (https://github.com/ywtak/minos), kept here
 as written.
 
-## Unreleased
+## Lectio 1.1 — 2026-12-02
 
-- **Wi-Fi transfer** (Home): the first time, Lectio looks for the networks in range and lists
-  them by signal; the password is typed on an on-screen keyboard (5-way, three pages of keys,
-  hide or show with Menu) and saved in `.lectio/wifi.txt`, which can also be edited on a
-  computer. Menu on the transfer screens chooses another network; hidden networks are typed
-  by name; WEP and company (802.1x) networks are listed as not supported. Lectio then connects
-  and shows an address to open in a browser
-  on the same network, with a 5-digit PIN to type there: the page stays closed without it,
-  five wrong tries lock it until OK on the Kindle gives a new PIN (which also signs out every
-  browser), and the PIN is new each time. The page sends books to `books/` (several at once, with progress),
-  lists them with their size, downloads them and deletes them; books are chosen on a large
-  area of the page, or dropped on it from a computer; the Kindle shows each
-  book that arrives or goes. Wi-Fi is on only on this screen: it goes off with Back, the
-  power key, the USB cable or after 10 minutes without use. The library is updated on leaving.
-  On the Kindle 4 NT it connects in about 4 s.
-- **Screenshots** made again with `scripts/screenshots.py` (the e2e build, the same Standard
+Books over Wi-Fi: Lectio connects the Kindle to your network and gives a web page, opened
+with a PIN, to send, download and delete books from a phone or computer. Wi-Fi is on only
+while that screen is open.
+
+Tested on the Kindle 4 NT (the only unit Lectio has run on): install through `DO_INSTALL`,
+network chosen on the Kindle and password typed on its keyboard, connection to a WPA2
+network in about 3 s, PIN typed in a phone browser, a PDF sent and a book deleted from a
+browser, library updated on leaving.
+
+### Wi-Fi transfer (Home)
+- **Choose the network on the Kindle**: the first time, or with Menu on the transfer screens,
+  Lectio looks for the networks in range and lists them by signal. The password is typed on
+  an on-screen keyboard (5-way, three pages of keys, hide or show with Menu) and saved in
+  `.lectio/wifi.txt`, which can also be edited on a computer. Hidden networks are typed by
+  name; WEP and company (802.1x) networks are listed as not supported.
+- **The page**: the Kindle shows an address to open in a browser on the same network. It
+  sends books to `books/` (several at once, with progress; chosen on a large area of the page,
+  or dropped on it from a computer), lists them with their size, downloads them and deletes
+  them; the Kindle shows each book that arrives or goes.
+- **PIN**: the page stays closed until the 5-digit PIN shown on the Kindle is typed. The PIN
+  is new each time; five wrong tries lock the page until OK on the Kindle gives a new PIN
+  (which also signs out every browser). The page is plain HTTP: use it on your own network.
+- **Off when not used**: Wi-Fi goes off with Back, the power key, the USB cable or after 10
+  minutes without use, and the driver is unloaded. The library is updated on leaving.
+- Connection problems are logged in `.lectio/wifi-log.txt` (the password never), with the
+  whole wpa_supplicant output in `.lectio/wifi-debug.txt` after a failed association. Power
+  save is off while associating: with it on, the Kindle 4 kept disconnecting.
+
+### System
+- Amazon's Wi-Fi driver, firmware and wpa_supplicant are in the system image (copied from
+  your backup by the build), loaded only while Wi-Fi is on.
+- **Wi-Fi test**: an empty `lectio-flash/WIFI_TEST` and the network in `.lectio/wifi.txt`
+  start one connection test in the background; the report is `lectio-flash/wifi-test.log`
+  (NOTES.md, Wi-Fi).
+
+### Docs and tests
+- Screenshots made again with `scripts/screenshots.py` (the e2e build, the same Standard
   Ebooks books): Home and the book menu had changed; new pictures of the network list, the
-  password keyboard, the transfer screen with its PIN and the web page. `LECTIO_WIFI_IP` sets
-  the address the PC's pretend Wi-Fi shows.
-- **Wi-Fi test**: Amazon's Wi-Fi driver, firmware and wpa_supplicant are now in the system
-  image, but stay off. An empty `lectio-flash/WIFI_TEST` and the network in
-  `.lectio/wifi.txt` start one connection test in the background; the report is
-  `lectio-flash/wifi-test.log` (NOTES.md, Wi-Fi). First step towards copying books over Wi-Fi. On the Kindle 4 NT it
-  connects to a WPA2 network in about 3 s and switches Wi-Fi off again.
+  password keyboard, the transfer screen with its PIN and the web page.
+- Unit tests for the web server (requests, uploads in pieces, PIN, cookie, lockout), the
+  network list, `wifi.txt` and the keyboard; e2e sessions for choosing a network, typing the
+  password, the PIN and a book sent and deleted over HTTP. `LECTIO_WIFI_SCAN`,
+  `LECTIO_WIFI_FAIL`, `LECTIO_WIFI_PORT` and `LECTIO_WIFI_IP` drive the PC's pretend Wi-Fi.
 
 ## Lectio 1.0 — 2026-12-01
 
