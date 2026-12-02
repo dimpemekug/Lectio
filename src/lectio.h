@@ -72,7 +72,7 @@ void gfx_header(const char *title);
 void gfx_hints(const char *back, const char *center, const char *menu, const char *home);
 void gfx_row(int x, int y, int w, int h, const char *title, const char *sub, const char *note, int selected);
 int gfx_info(const char *title, const char **lines, int n);   /* any key closes; returns it */
-enum icon { ICON_USB, ICON_BOOKS, ICON_POWER };
+enum icon { ICON_USB, ICON_BOOKS, ICON_POWER, ICON_WIFI };
 void gfx_icon(int kind, int cx, int cy);
 /* Header, grey tile with an icon (icon < 0: empty), bold title, lines; y below. */
 int gfx_status(const char *header, int icon, const char *title, const char **lines, int n);
@@ -96,7 +96,7 @@ int lib_cover(const char *name, int x, int y, int w, int h);   /* book's first p
 int battery_read(int *pct, int *mah, int *ma); /* -1 if there is no gas gauge */
 
 /* browse.c: the screens around the books */
-enum screen { SCR_HOME, SCR_LIBRARY, SCR_FOLDERS, SCR_GAMES, SCR_SETTINGS, SCR_POWER, SCR_USB };
+enum screen { SCR_HOME, SCR_LIBRARY, SCR_FOLDERS, SCR_GAMES, SCR_SETTINGS, SCR_POWER, SCR_USB, SCR_WIFI };
 int home_run(void);
 int settings_run(void);
 int library_run(void);
@@ -104,6 +104,9 @@ int folders_run(void);
 void browse_rescan(void);                      /* after USB: the books changed */
 void browse_start(void);                       /* at start: the last scan's books, checked after Home */
 int browse_count(void);                        /* books on the drive */
+
+/* transfer.c: Home -> Wi-Fi transfer; returns SCR_HOME, SCR_POWER or SCR_USB */
+int transfer_run(void);
 
 /* reader.c */
 int reader_run(const char *name);

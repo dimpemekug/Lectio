@@ -279,10 +279,11 @@ static void home_tile(const struct book *b, int x, int y, int w, int h)
 
 int home_run(void)
 {
-	enum { H_CONTINUE, H_LIBRARY, H_FOLDERS, H_GAMES, H_SETTINGS };
-	static const char *labels[] = { "Continue reading", "Library", "Folders", "Games", "Settings" };
+	enum { H_CONTINUE, H_LIBRARY, H_FOLDERS, H_WIFI, H_GAMES, H_SETTINGS };
+	static const char *labels[] = { "Continue reading", "Library", "Folders", "Wi-Fi transfer", "Games",
+	                                "Settings" };
 	const struct book *cur;
-	int items[5], n, sel = 0, key, full = 1, i, my;
+	int items[6], n, sel = 0, key, full = 1, i, my;
 
 	if (!scanned)
 		browse_rescan();
@@ -293,6 +294,7 @@ int home_run(void)
 			items[n++] = H_CONTINUE;
 		items[n++] = H_LIBRARY;
 		items[n++] = H_FOLDERS;
+		items[n++] = H_WIFI;
 		items[n++] = H_GAMES;
 		items[n++] = H_SETTINGS;
 		if (sel >= n)
@@ -349,6 +351,7 @@ int home_run(void)
 			}
 			case H_LIBRARY:  return SCR_LIBRARY;
 			case H_FOLDERS:  return SCR_FOLDERS;
+			case H_WIFI:     return SCR_WIFI;
 			case H_SETTINGS: return SCR_SETTINGS;
 			case H_GAMES: {
 				static const char *games[] = { "Sudoku", "Checkers", "Chess" };   /* enum game order */

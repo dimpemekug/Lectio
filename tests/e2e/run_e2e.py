@@ -23,6 +23,8 @@ import tempfile
 import threading
 import time
 import unittest
+import urllib.parse
+import urllib.request
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
@@ -84,9 +86,10 @@ def dark_fraction(pixels):
 class Session:
     """lectio running on a fresh drive in its own folder."""
 
-    def __init__(self, binary=HOST_BIN, prepare=None, lang=None, reuse=None, early_keys=""):
+    def __init__(self, binary=HOST_BIN, prepare=None, lang=None, reuse=None, early_keys="", env=None):
         """reuse: the folder of an earlier session, to start again on its drive.
-        early_keys: sent at once, before the first screen (keys pressed while starting)."""
+        early_keys: sent at once, before the first screen (keys pressed while starting).
+        env: more environment variables (LECTIO_WIFI_PORT, LECTIO_WIFI_FAIL...)."""
         self.dir = reuse or tempfile.mkdtemp(prefix="lectio-e2e-")
         self.us = os.path.join(self.dir, "us") if reuse else fixtures.make_drive(self.dir)
         os.makedirs(os.path.join(self.us, ".lectio"), exist_ok=True)
@@ -95,7 +98,7 @@ class Session:
         if prepare:
             prepare(self)
         self.frames = tempfile.mkdtemp(prefix="frames-", dir=self.dir)
-        env = dict(os.environ, LECTIO_E2E="1", LECTIO_FRAMES=self.frames)
+        env = dict(os.environ, LECTIO_E2E="1", LECTIO_FRAMES=self.frames, **(env or {}))
         self.lines, self.sent = [], 0
         self.cond = threading.Condition()
         self.proc = subprocess.Popen([binary], cwd=self.dir, env=env, stdin=subprocess.PIPE,
@@ -150,6 +153,12 @@ class Session:
                     box = tuple(int(v) for v in f[2:6]) if len(f) == 6 else (0, 0, W, H)
                     out.append((f[1], box))
         return out
+
+    def send(self, keys):
+        """keys without waiting: for screens that poll the network and never say [idle]."""
+        self.proc.stdin.write(keys.encode())
+        self.proc.stdin.flush()
+        self.sent += len(keys)
 
     def press_burst(self, keys):
         """keys all at once, as presses that queue up while the panel is busy."""
@@ -769,11 +778,91 @@ class Sistema(E2E):
         self.assertIsNotNone(s.record(".lectio/pos", EPUB))
 
 
+# the Wi-Fi transfer screen: the address (its port changes) and the free space of the test disk
+WIFI_URL = (0, 190, W, 70)
+WIFI_FREE_SPACE = (0, 505, W, 32)
+WIFI_TXT = "ssid=Casa\npassword=segreta123\n"
+
+
+class TrasferimentoWiFi(E2E):
+    def open_transfer(self, **kw):
+        """Home -> Wi-Fi transfer with the PC's pretend Wi-Fi; the session and the page's address."""
+        s = self.session(env={"LECTIO_WIFI_PORT": "0"},
+                         prepare=lambda s: s.write(".lectio/wifi.txt", WIFI_TXT), **kw)
+        s.press("ss")                          # Library, Folders, Wi-Fi transfer
+        start = s.mark()
+        s.send("e")
+        i = s.wait_line(lambda l: l.startswith("[wifi http "), start=start)
+        return s, "http://127.0.0.1:%d" % int(s.lines[i][len("[wifi http "):-1])
+
+    def test_senza_rete_scrive_un_modello(self):
+        """Senza .lectio/wifi.txt la schermata spiega cosa scrivere e Lectio crea il file da riempire"""
+        s = self.session()
+        s.press("ss" + "e")
+        self.assertIn("ssid=\npassword=\n", s.read(".lectio/wifi.txt") or "")
+        self.assertFalse(any(l == "[wifi on]" for l in s.lines), "Wi-Fi acceso senza una rete")
+        self.assert_golden(s.frame()[0], "wifi_senza_rete")
+        s.press("b")
+        lines = s.read(".lectio/wifi.txt").splitlines()
+        self.assertEqual(sum(l.startswith("ssid=") for l in lines), 1, "il modello si riscrive")
+
+    def test_rete_non_trovata(self):
+        """Se la rete non risponde, la schermata lo dice e il Wi-Fi si spegne"""
+        s = self.session(env={"LECTIO_WIFI_FAIL": "association"},
+                         prepare=lambda s: s.write(".lectio/wifi.txt", WIFI_TXT))
+        s.press("ss" + "e")
+        self.assertIn("[wifi off]", s.lines)
+        self.assert_golden(s.frame()[0], "wifi_rete_non_trovata")
+        self.assertIn("wifi: failed at association", s.read(".lectio/log.txt"))
+
+    def test_un_libro_arriva_e_uno_se_ne_va(self):
+        """Dalla pagina web un libro arriva nella Libreria e un altro si elimina con la sua copertina"""
+        s, url = self.open_transfer()
+        page = urllib.request.urlopen(url + "/", timeout=10).read().decode()
+        self.assertIn("Il giardino.epub", page)
+        epub = open(s.path(EPUB), "rb").read()  # a real EPUB, sent under another name
+        boundary = "----e2e7MA4YWxkTrZu0gW"
+        body = (("--%s\r\nContent-Disposition: form-data; name=\"book\"; filename=\"Nuovo arrivo.epub\"\r\n"
+                 "Content-Type: application/epub+zip\r\n\r\n" % boundary).encode() + epub +
+                ("\r\n--%s--\r\n" % boundary).encode())
+        req = urllib.request.Request(url + "/upload", data=body,
+                                     headers={"Content-Type": "multipart/form-data; boundary=" + boundary})
+        answer = urllib.request.urlopen(req, timeout=20)
+        self.assertTrue(answer.url.endswith("/?added=1&skipped=0"), answer.url)
+        self.assertEqual(open(s.path("books/Nuovo arrivo.epub"), "rb").read(), epub)
+        self.assert_golden(s.frame()[0], "wifi_libro_ricevuto", ignore=[WIFI_URL, WIFI_FREE_SPACE])
+        covers = len(os.listdir(s.path(".lectio/covers")))
+        req = urllib.request.Request(url + "/delete", data=urllib.parse.urlencode(
+            {"name": "Il giardino.epub"}).encode())
+        self.assertTrue(urllib.request.urlopen(req, timeout=10).url.endswith("/?deleted=1"))
+        self.assertFalse(os.path.exists(s.path(EPUB)))
+        self.assertLess(len(os.listdir(s.path(".lectio/covers"))), covers, "la copertina è rimasta")
+        start = s.mark()
+        s.send("b")                            # Wi-Fi off, back to Home
+        s.wait_line(lambda l: l == "[wifi off]", start=start)
+        s.wait_idle()
+        index = s.read(".lectio/library") or ""
+        self.assertIn("books/Nuovo arrivo.epub", index)
+        self.assertNotIn(EPUB, index)
+        self.assertIn("wifi: off; 1 received, 1 deleted", s.read(".lectio/log.txt"))
+
+    def test_il_cavo_usb_spegne_il_wifi(self):
+        """Collegando il cavo USB durante il trasferimento il Wi-Fi si spegne e arriva la schermata USB"""
+        s, url = self.open_transfer()
+        start = s.mark()
+        open(os.path.join(s.dir, "usb_plugged"), "w").close()
+        s.wait_line(lambda l: l == "[wifi off]", start=start)
+        s.wait_line(lambda l: l == "[usb export]", start=start)
+        os.remove(os.path.join(s.dir, "usb_plugged"))
+        s.wait_line(lambda l: l == "[usb unexport]", start=start)
+        s.wait_idle()
+
+
 class Giochi(E2E):
     def test_sudoku_salva_la_partita(self):
         """Una partita a Sudoku iniziata e lasciata resta salvata"""
         s = self.session()
-        s.press("ss" + "e")                    # Home: Library, Folders, Games
+        s.press("sss" + "e")                   # Home: Library, Folders, Wi-Fi transfer, Games
         s.press("e")                           # Sudoku
         s.press("e")                           # the level offered (Medium)
         s.press("b")                           # back to Home

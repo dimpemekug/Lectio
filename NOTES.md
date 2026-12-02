@@ -70,6 +70,37 @@ Confirm with `./Lectio keys` over SSH on stock firmware (or create `.lectio/keys
 | CPU clocking | cpufreq 160–800 MHz, governor `ondemand` (set by rc.local); Lectio raises `scaling_min_freq` to the maximum for 1 s after each key (`cpuboost.c`). The hardware DVFS of the core (`mxc_dvfs_core.0/enable`, also `busfreq.0` present) is turned **off** by rc.local: while on, the cpufreq driver ignores the governor and the CPU sat at 160 MHz through every refresh (page ~125 ms instead of ~20) | VERIFIED (2026-12-01, OTTIMIZZAZIONI.md); battery use without DVFS not yet measured |
 | USBNetwork hack addresses | Kindle 192.168.15.244, PC 192.168.15.201 | DOC (hack default; check its config) |
 
+## Wi-Fi
+Used only by Home → Wi-Fi transfer (`src/transfer.c`): Lectio runs `sh /etc/wifi.sh on` in
+the background and reads its progress from `/tmp/wifi/state` (`connecting`, `ready ADDRESS`,
+`failed STEP`); on leaving it runs `wifi.sh off`, which also unloads the driver. Each
+connection is logged in `.lectio/wifi-log.txt` (password never written); after a failed
+association the whole wpa_supplicant output is in `.lectio/wifi-debug.txt`. The web server
+(`src/httpd.c`) listens on port 80 only while the screen is open. A separate test
+(`wifi.sh test`, below) connects once and writes a report.
+
+| Fact | Value | Status |
+|---|---|---|
+| Chip | Atheros AR6003 on SDIO; 2.4 GHz only | VERIFIED (2026-12-02: WPA2 network on 2422 MHz, -70 dBm) |
+| Driver | Amazon's `ar6003.ko` (in `/lib/modules`, not in `/etc/modules`), loaded with Amazon's arguments `bmienable=1 wlaninitmode=3 enable_diversity=1`; ready when `wlan0` has a MAC (`is_wlan0_ready` in Amazon's `/etc/rc.d/functions`) | VERIFIED: insmod 0.1 s, `wlan0` ready 1.1 s later; `rmmod` 2.3 s, status 0 |
+| Firmware | `/opt/ar6k/target/AR6003/hw2.1.1/bin/` (athwlan.bin, otp.bin, data.patch.hw3_0.bin, device.bin, calibration), asked for through the kernel's firmware loader. Amazon's udev answered from `/lib/firmware`, where `opt` points to `/opt`; Lectio sets `/sbin/mdev` as hotplug helper only while the driver loads | VERIFIED (the chip came up) |
+| MAC address | the driver reads it itself (`mx50_mac_address`, idme) | VERIFIED (a real MAC, not the random one) |
+| Supplicant | Amazon's `wpa_supplicant` v0.6.10, driver `wext`, with `wpa_cli` and `wpa_passphrase`: glibc 2.12.1 builds, run through their own loader in `/opt/wifi/lib` (`scripts/stockwifi.sh`); WPA/WPA2-PSK and open networks, no WPA3 | VERIFIED: WPA2-PSK-CCMP associated 1.1 s after start; scan level is an unsigned byte (186 = -70 dBm) |
+| Address | busybox `udhcpc` with `/etc/udhcpc.sh` | VERIFIED: address in 3.5 s; whole test (on, DHCP, ping, off) 11.7 s |
+| Association time | 2.7 s in the first run; 25.8 s in the second, where the first try ended in DISCONNECTED and wpa_supplicant scanned again after ~7 s. With the chip's power save on (its state after loading), two tries at -70 dBm kept being disconnected while associating for 45 s; with `iwconfig wlan0 power off` before wpa_supplicant, associated in 2.1 s at -60 dBm. wifi.sh waits up to 60 s | VERIFIED (2026-12-02, four runs); whether power save alone was the cause is not proven (the signal also differed) |
+| Power save | `iwconfig wlan0 power off` works (status 0); Amazon's wifid has a "power save off" switch | VERIFIED |
+| Link | ping to the gateway 8–11 ms, no loss; the firmware is asked for by absolute path (`/opt/ar6k/...`) | VERIFIED |
+| Stock unload | Amazon reboots the Kindle if `modprobe` or `modprobe -r` of the driver takes over 120 s (`reboot_on_hang` in `/etc/init.d/wifi`): loading and unloading can hang | DOC |
+
+**Running the test.** On the Kindle drive, create `.lectio/wifi.txt` with two lines,
+`ssid=NAME` and `password=PASSWORD` (no password line for an open network), and an empty
+file `lectio-flash/WIFI_TEST`. Eject and unplug: the test starts in the background and takes
+about a minute; the books stay usable meanwhile. Wait two minutes before plugging the cable
+in again, then read `lectio-flash/wifi-test.log`: each line has the seconds since the start;
+the last line is `RESULT: OK` or the step that failed (configuration, driver, supplicant,
+association, dhcp, gateway), and before it the kernel's messages about the chip. Wi-Fi is
+off again at the end, also after a failure. The password is never written to the log.
+
 ## Building and installing
 | Fact | Value |
 |---|---|
@@ -105,3 +136,6 @@ Confirm with `./Lectio keys` over SSH on stock firmware (or create `.lectio/keys
 - 2026-12-01: `RECOVERY_VERIFIED` gate added to flash.sh (it was described here but missing): only p1, p2 and the diags kernel slot can be written until recovery is verified.
 - 2026-12-01: slow refreshes traced to the hardware DVFS of the core (CPU at 160 MHz during refreshes); rc.local now turns it off, and a page turn costs ~20 ms of Lectio's time instead of ~125.
 - 2026-12-01: these notes rewritten around the Kindle 4 NT, the only unit Lectio runs on; the Kindle 5th gen facts are marked MINIOS.
+- 2026-12-02: Wi-Fi test added (`WIFI_TEST`): Amazon's AR6003 driver, firmware and wpa_supplicant in the system image, loaded only for the test. First run on the Kindle 4 NT: `RESULT: OK` (connected, DHCP address, gateway answers, driver unloaded). `tail` and `rmdir` were missing from the system, so the ping and kernel lines were empty; added.
+- 2026-12-02: Wi-Fi transfer on the Kindle: two connections failed at association (repeated disconnects while associating, -70 dBm); with power save off and 60 s, connected in 3.6 s (DHCP included), a book deleted and a PDF uploaded from a browser; library index updated.
+- 2026-12-02: second Wi-Fi run, full log: `RESULT: OK`, connected after one failed association (25.8 s), gateway ping 9.5 ms average, driver unloaded in 0.5 s.

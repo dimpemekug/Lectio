@@ -244,6 +244,22 @@
 
 /* USB cable: first readable file starting with '1' means connected (verified) */
 #define USB_ONLINE_PATHS    { "/sys/devices/platform/fsl-usb2-udc/connected", 0 }
+/* Wi-Fi transfer (transfer.c, wifi.c, httpd.c; NOTES.md, Wi-Fi) */
+#define WIFI_TXT            STATE_DIR "/wifi.txt"      /* ssid= and password=, written on a computer */
+#define WIFI_SCRIPT         "/etc/wifi.sh"             /* rootfs/etc/wifi.sh: on, off */
+#define WIFI_STATE_FILE     "/tmp/wifi/state"          /* written by "wifi.sh on" */
+#define WIFI_LOG            STATE_DIR "/wifi-log.txt"  /* what wifi.sh did, the last time */
+#ifdef HOST
+#define WIFI_PORT           8080   /* LECTIO_WIFI_PORT overrides it; 0 = any free port */
+#else
+#define WIFI_PORT           80
+#endif
+#define WIFI_CONNECT_MS     120000 /* wifi.sh gives up by itself before: driver 30 s, network 45 s, DHCP 15 s */
+#ifndef WIFI_IDLE_MS
+#define WIFI_IDLE_MS        600000 /* no request and no key for this long: Wi-Fi off (battery) */
+#endif
+#define WIFI_POLL_MS        150    /* the transfer screen checks keys and the network this often */
+
 #define USB_EXPORT_CMD      "insmod /lib/modules/g_file_storage.ko file=" USERSTORE_DEV " removable=1 stall=0"
 #define USB_UNEXPORT_CMD    "rmmod g_file_storage"
 

@@ -1,9 +1,11 @@
 /* Hot paths without MuPDF: the library with many books, the records files
- * written on every page turn, the reader's arithmetic, full-screen drawing.
+ * written on every page turn, the reader's arithmetic, full-screen drawing,
+ * the books arriving over Wi-Fi.
  * `make perf` runs this and render_perf. */
 #include <string.h>
 #include "../../src/book.h"
 #include "../../src/draw.h"
+#include "../../src/httpd.h"
 #include "../../src/pos.h"
 #include "../support/fixtures.h"
 #include "../support/tmpdir.h"
@@ -92,6 +94,35 @@ static void disegno_a_schermo_intero(void)
 	perf_report("retino, schermo intero", ms, 10);
 }
 
+static long long got;
+static int count_data(void *ctx, const char *p, size_t n) { (void)ctx; (void)p; got += n; return 0; }
+
+/* An 8 MB book over Wi-Fi, in the 16 KB pieces the server reads: the parser
+ * must stay far below what the network brings (~2 MB/s on the Kindle). */
+static void caricamento_via_wifi(void)
+{
+	static struct mp m;
+	static char body[8 << 20];
+	struct mp_hooks h = { NULL, NULL, count_data, NULL };
+	size_t len, i, head, data;
+	double ms;
+
+	head = (size_t)sprintf(body, "--b0undary\r\nContent-Disposition: form-data; name=\"book\"; "
+	                             "filename=\"grosso.pdf\"\r\n\r\n");
+	for (i = head; i < sizeof body - 64; i++)  /* bytes, with lines that start like a boundary */
+		body[i] = i % 997 == 0 ? '\r' : i % 997 == 1 ? '\n' : i % 997 < 4 ? '-' : (char)(i * 31);
+	data = i - head;
+	len = i + (size_t)sprintf(body + i, "\r\n--b0undary--\r\n");
+	MEASURE(ms, 5, {
+		got = 0;
+		mp_init(&m, "b0undary", &h);
+		for (i = 0; i < len; i += 16384)
+			mp_feed(&m, body + i, len - i < 16384 ? len - i : 16384);
+	});
+	CHECK_EQ_INT(got, (long long)data);        /* every byte of the book, nothing more */
+	perf_report("8 MB caricati via Wi-Fi, a pezzi di 16 KB", ms, 60);
+}
+
 int main(void)
 {
 	if (tmpdir_make(&dir, "perf"))
@@ -102,6 +133,7 @@ int main(void)
 	RUN("Leggere e salvare le posizioni è veloce anche con 512 libri", file_delle_posizioni);
 	RUN("I calcoli del lettore restano istantanei nei libri enormi", calcoli_del_lettore);
 	RUN("Gli effetti a schermo intero stanno sotto i limiti", disegno_a_schermo_intero);
+	RUN("Leggere un libro che arriva via Wi-Fi costa poco", caricamento_via_wifi);
 	tmpdir_remove(&dir);
 	return test_summary("perf_test");
 }

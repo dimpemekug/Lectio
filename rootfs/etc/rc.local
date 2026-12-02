@@ -38,4 +38,16 @@ if [ -n "$MODE" ]; then
 	YES=1 sh $F/flash.sh $MODE > $F/flash.log 2>&1
 	sync
 fi
+
+# 4. Wi-Fi test (NOTES.md, Wi-Fi): one connection to the network in
+#    .lectio/wifi.txt, then Wi-Fi off. It runs in the background, so the books
+#    stay usable meanwhile; the report is lectio-flash/wifi-test.log. If the
+#    drive was with a computer when it ended, the report is copied here, at the
+#    next unplug.
+[ -f /tmp/wifi/test.log ] && [ ! -d /tmp/wifi/busy ] && cp /tmp/wifi/test.log $F/wifi-test.log
+if [ -f $F/WIFI_TEST ]; then
+	rm -f $F/WIFI_TEST
+	sync
+	sh /etc/wifi.sh test < /dev/null > /dev/null 2>&1 &
+fi
 exit 0

@@ -33,7 +33,7 @@ See **[Credits](#credits)**.
 
 | | |
 |---|---|
-| 🏠 **Home** | The book you are reading in a large cover tile, with its progress. Continue reading, Library, Folders, Games, Settings. |
+| 🏠 **Home** | The book you are reading in a large cover tile, with its progress. Continue reading, Library, Folders, Wi-Fi transfer, Games, Settings. |
 | 📚 **Library** | Recent, Title and Author tabs, list or covers, letter and author groups, a progress bar on every book you started. |
 | 📖 **Reader** | EPUB, MOBI, FB2 and TXT reflowed; PDF fitted to the screen. Powered by [MuPDF](https://mupdf.com). |
 | ✍️ **Text** | Font size, typeface, alignment, margins, line spacing, the book's own style on or off. |
@@ -44,6 +44,7 @@ See **[Credits](#credits)**.
 | 🌙 **Night mode** | White on black, tuned to stay readable on e-ink. |
 | 🛌 **Sleep screen** | The cover of the book you are reading, or the Kindle's own sleep pictures elsewhere. |
 | 🔌 **USB drive** | Plug into any computer and copy books on. |
+| 📶 **Wi-Fi transfer** | Open the address the Kindle shows in a browser on your phone or computer: send books, download them, delete them. Wi-Fi is on only on that screen. |
 | 🎮 **Games** | Sudoku, Checkers, and Chess with its strength set by Elo. |
 | 🌍 **Languages** | English and Italian. |
 
@@ -139,8 +140,9 @@ Device facts and how they were verified are in [NOTES.md](NOTES.md).
 |---|---|
 | **Bricking** | Installing overwrites the Kindle's system partition. If Lectio then fails to start *and* the USB drive does not appear, getting back needs the chip's USB recovery mode. On the Kindle 4 it opens without opening the case (5-way Down + Power, NOTES.md), but writing an image back through it has not been tried yet. |
 | **Losing the backup** | The full backup is the **only** way back to Amazon's software, and it belongs to your Kindle. Keep two copies, one outside your computer. |
-| **No Amazon features** | No store, Whispersync, Wi-Fi, Kindle-format (AZW/KFX) or DRM-protected books. DRM-free EPUB, MOBI, FB2, TXT and PDF work. |
+| **No Amazon features** | No store, Whispersync, Kindle-format (AZW/KFX) or DRM-protected books. DRM-free EPUB, MOBI, FB2, TXT and PDF work. |
 | **Deep sleep** | Off by default: resuming from suspend without Amazon's power daemon hung the Kindle 4. The sleep screen still shows; the battery lasts days rather than weeks. |
+| **Wi-Fi transfer** | The page has no password: while the screen is open, anyone on the same Wi-Fi network can add, download or delete books. Use it on your home network, and leave the screen when you are done (it also switches off after 10 minutes without use). The network password is kept in `.lectio/wifi.txt` on the drive. |
 | **Warranty** | Jailbreaking and replacing the system software is outside what Amazon supports. |
 
 **You install Lectio at your own risk.** The software comes with no warranty (see [LICENSE](LICENSE)).

@@ -4,6 +4,21 @@ Newest first. Lectio 1.0 is the first version under the name Lectio; everything 
 "minios — Unreleased" down is **minios** by ywtak (https://github.com/ywtak/minos), kept here
 as written.
 
+## Unreleased
+
+- **Wi-Fi transfer** (Home): Lectio connects to the network written in `.lectio/wifi.txt`
+  (the file is created to fill in the first time) and shows an address to open in a browser
+  on the same network. The page sends books to `books/` (several at once, with progress),
+  lists them with their size, downloads them and deletes them; the Kindle shows each
+  book that arrives or goes. Wi-Fi is on only on this screen: it goes off with Back, the
+  power key, the USB cable or after 10 minutes without use. The library is updated on leaving.
+  On the Kindle 4 NT it connects in about 4 s.
+- **Wi-Fi test**: Amazon's Wi-Fi driver, firmware and wpa_supplicant are now in the system
+  image, but stay off. An empty `lectio-flash/WIFI_TEST` and the network in
+  `.lectio/wifi.txt` start one connection test in the background; the report is
+  `lectio-flash/wifi-test.log` (NOTES.md, Wi-Fi). First step towards copying books over Wi-Fi. On the Kindle 4 NT it
+  connects to a WPA2 network in about 3 s and switches Wi-Fi off again.
+
 ## Lectio 1.0 — 2026-12-01
 
 The first release of Lectio, renamed from minios. On first start the drive folders

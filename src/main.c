@@ -487,6 +487,7 @@ static int ui(int keys)
 		case SCR_LIBRARY:  scr = library_run(); break;
 		case SCR_FOLDERS:  scr = folders_run(); break;
 		case SCR_SETTINGS: scr = settings_run(); break;
+		case SCR_WIFI:     scr = transfer_run(); break;
 		default:           scr = home_run(); break;
 		}
 		if (scr == SCR_POWER) {

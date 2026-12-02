@@ -347,6 +347,20 @@ void gfx_icon(int kind, int cx, int cy)
 		}
 		break;
 	}
+	case ICON_WIFI: {                          /* a dot and three arcs opening upwards */
+		static const int band[][2] = { { 0, 18 }, { 40, 58 }, { 76, 94 }, { 112, 130 } };
+		int x, y, i, oy = cy + 65;
+		for (y = oy - 130; y <= oy; y++)
+			for (x = cx - 130; x <= cx + 130; x++) {
+				int dx = x - cx, dy = oy - y, d2 = dx * dx + dy * dy;
+				if ((dx < 0 ? -dx : dx) > dy || x < 0 || x >= SCREEN_W || y < 0 || y >= SCREEN_H)
+					continue;                  /* outside the quarter that opens upwards */
+				for (i = 0; i < 4; i++)
+					if (d2 >= band[i][0] * band[i][0] && d2 <= band[i][1] * band[i][1])
+						screen[y * SCREEN_W + x] = 0;
+			}
+		break;
+	}
 	default:                                   /* power: a ring open at the top, a bar */
 		ring(cx, cy + 6, 66, 12, 0, g);
 		gfx_fill(cx - 26, cy - 70, 52, 50, g);

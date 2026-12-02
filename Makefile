@@ -40,7 +40,7 @@ KBUILD  = sudo sh -c 'mkdir -p $(TRUSTY)/minos && { mountpoint -q $(TRUSTY)/mino
 CFLAGS  = -std=gnu11 -O2 -Wall -Wextra -Wno-unused-parameter -Ithird_party/mupdf/include
 SRC     = src/main.c src/browse.c src/lang.c src/settings.c src/gfx.c src/library.c src/reader.c src/pos.c \
           src/libmeta.c src/bookcalc.c src/draw.c src/keys.c src/refresh.c src/meminfo.c src/notes.c src/cpuboost.c \
-          src/games.c src/sudoku.c src/checkers.c src/chess.c
+          src/games.c src/sudoku.c src/checkers.c src/chess.c src/httpd.c src/wifi.c src/transfer.c
 DEV_SRC = src/eink.c src/input.c src/usb.c
 MUPDF_FLAGS = build=release shared=no HAVE_X11=no HAVE_GLUT=no HAVE_CURL=no \
               HAVE_TESSERACT=no HAVE_LEPTONICA=no XCFLAGS="-DTOFU_CJK"
@@ -49,7 +49,7 @@ MUPDF_HOST = build/mupdf-host/libmupdf.a build/mupdf-host/libmupdf-third.a
 # macOS: MuPDF's zlib would #define fdopen away and clash with <stdio.h>
 MUPDF_HOST_FLAGS = $(if $(filter Darwin,$(shell uname -s)),XCFLAGS="-DTOFU_CJK -Dfdopen=fdopen")
 
-.PHONY: all toolchain host sim run-sim test lectio kernel rootfs release restore-images stock-modules list-configs clean
+.PHONY: all toolchain host sim run-sim test lectio kernel rootfs release restore-images stock-modules stock-wifi list-configs clean
 
 all: lectio
 
@@ -119,13 +119,13 @@ run-sim: build/lectio-sim
 TEST_CC  = $(CC) -std=gnu11 -O2 -Wall -Wextra -Wno-unused-parameter
 TEST_HDR = $(wildcard src/*.h tests/support/*.h) config.h
 SUPPORT  = tests/support/check.c tests/support/tmpdir.c
-UNIT     = pos settings games library bookcalc draw keys lang refresh meminfo notes cpuboost
+UNIT     = pos settings games library bookcalc draw keys lang refresh meminfo notes cpuboost httpd wifistate
 UNIT_BIN = $(UNIT:%=build/tests/%_test)
 
 .PHONY: test perf e2e e2e-update test-all
 test: $(UNIT_BIN)
 	@fail=0; for t in $(UNIT_BIN); do ./$$t || fail=1; echo; done; \
-	sh tests/unit/flash_test.sh || fail=1; exit $$fail
+	sh tests/unit/flash_test.sh || fail=1; echo; sh tests/unit/wifi_test.sh || fail=1; exit $$fail
 
 build/tests/pos_test: tests/unit/pos_test.c src/pos.c $(SUPPORT) $(TEST_HDR)
 build/tests/settings_test: tests/unit/settings_test.c src/settings.c $(SUPPORT) $(TEST_HDR)
@@ -139,11 +139,13 @@ build/tests/refresh_test: tests/unit/refresh_test.c src/refresh.c src/draw.c $(S
 build/tests/meminfo_test: tests/unit/meminfo_test.c src/meminfo.c $(SUPPORT) $(TEST_HDR)
 build/tests/notes_test: tests/unit/notes_test.c src/notes.c $(SUPPORT) $(TEST_HDR)
 build/tests/cpuboost_test: tests/unit/cpuboost_test.c src/cpuboost.c $(SUPPORT) $(TEST_HDR)
+build/tests/httpd_test: tests/unit/httpd_test.c src/httpd.c src/libmeta.c src/settings.c tests/support/stubs.c $(SUPPORT) $(TEST_HDR)
+build/tests/wifistate_test: tests/unit/wifistate_test.c src/wifi.c tests/support/stubs.c $(SUPPORT) $(TEST_HDR)
 $(UNIT_BIN):
 	@mkdir -p build/tests
 	$(TEST_CC) $(filter %.c,$^) -o $@
 
-PERF_SRC = tests/perf/perf_test.c tests/perf/perf.c src/libmeta.c src/bookcalc.c src/draw.c src/pos.c src/settings.c \
+PERF_SRC = tests/perf/perf_test.c tests/perf/perf.c src/libmeta.c src/bookcalc.c src/draw.c src/pos.c src/settings.c src/httpd.c \
            tests/support/fixtures.c tests/support/stubs.c $(SUPPORT)
 build/tests/perf_test: $(PERF_SRC) $(TEST_HDR)
 	@mkdir -p build/tests
@@ -184,6 +186,11 @@ build/stock-modules: $(BACKUP_DIR)p1.img
 	rm -rf $@ && mkdir -p $@
 	debugfs -R "rdump /lib/modules $@" $(BACKUP_DIR)p1.img
 
+# Amazon's Wi-Fi firmware, wpa_supplicant and the glibc it needs (scripts/stockwifi.sh)
+stock-wifi: build/stock-wifi
+build/stock-wifi: $(BACKUP_DIR)p1.img scripts/stockwifi.sh
+	sh scripts/stockwifi.sh $(BACKUP_DIR)p1.img $@
+
 # Amazon's own sleep pictures, from the same backup (never in this repo)
 stock-screensavers: build/stock-screensavers
 build/stock-screensavers: $(BACKUP_DIR)p1.img
@@ -207,7 +214,7 @@ build/uImage: build/src/.unpacked kernel.config $(wildcard kernel/*.h kernel/lin
 
 # ---- rootfs and release ----------------------------------------------------------
 rootfs: build/rootfs.img
-build/rootfs.img: build/lectio build/stock-modules build/stock-screensavers third_party/busybox scripts/mkrootfs.sh $(wildcard rootfs/etc/*)
+build/rootfs.img: build/lectio build/stock-modules build/stock-screensavers build/stock-wifi third_party/busybox scripts/mkrootfs.sh $(wildcard rootfs/etc/*)
 	sh scripts/mkrootfs.sh build/rootfs.img
 
 # dist/lectio/ is copied as-is to the Kindle's USB drive as lectio-flash/
