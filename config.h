@@ -245,16 +245,19 @@
 /* USB cable: first readable file starting with '1' means connected (verified) */
 #define USB_ONLINE_PATHS    { "/sys/devices/platform/fsl-usb2-udc/connected", 0 }
 /* Wi-Fi transfer (transfer.c, wifi.c, httpd.c; NOTES.md, Wi-Fi) */
-#define WIFI_TXT            STATE_DIR "/wifi.txt"      /* ssid= and password=, written on a computer */
-#define WIFI_SCRIPT         "/etc/wifi.sh"             /* rootfs/etc/wifi.sh: on, off */
+#define WIFI_TXT            STATE_DIR "/wifi.txt"      /* ssid= and password=: chosen on the Kindle or written on a computer */
+#define WIFI_SCRIPT         "/etc/wifi.sh"             /* rootfs/etc/wifi.sh: on, off, scan */
 #define WIFI_STATE_FILE     "/tmp/wifi/state"          /* written by "wifi.sh on" */
+#define WIFI_SCAN_FILE      "/tmp/wifi/scan"           /* written by "wifi.sh scan" */
+#define WIFI_SCAN_MS        60000  /* wifi.sh scan gives up by itself before: driver 30 s, scan ~15 s */
+#define WIFI_NETS_MAX       40     /* networks listed */
 #define WIFI_LOG            STATE_DIR "/wifi-log.txt"  /* what wifi.sh did, the last time */
 #ifdef HOST
 #define WIFI_PORT           8080   /* LECTIO_WIFI_PORT overrides it; 0 = any free port */
 #else
 #define WIFI_PORT           80
 #endif
-#define WIFI_CONNECT_MS     120000 /* wifi.sh gives up by itself before: driver 30 s, network 45 s, DHCP 15 s */
+#define WIFI_CONNECT_MS     120000 /* wifi.sh gives up by itself before: driver 30 s, network 60 s, DHCP 15 s */
 #ifndef WIFI_IDLE_MS
 #define WIFI_IDLE_MS        600000 /* no request and no key for this long: Wi-Fi off (battery) */
 #endif

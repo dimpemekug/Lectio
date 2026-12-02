@@ -4,6 +4,8 @@
 #   sh /etc/wifi.sh on     connect; the progress goes to /tmp/wifi/state for Lectio
 #                          ("connecting", "ready ADDRESS", "failed STEP [sentence]")
 #   sh /etc/wifi.sh off    disconnect and unload the driver
+#   sh /etc/wifi.sh scan   list the networks in range in /tmp/wifi/scan, then off
+#                          (state "scanning", then "scanned N" or "failed STEP")
 #   sh /etc/wifi.sh test   connect once, ping the gateway, switch off again
 # on and off write what they do to .lectio/wifi-log.txt; test writes its report to
 # lectio-flash/wifi-test.log (rc.local starts it for lectio-flash/WIFI_TEST).
@@ -114,7 +116,8 @@ wait_mac() {
 	return 1
 }
 
-wifi_on() {
+# chip_up: driver and firmware loaded, wlan0 up with power save off
+chip_up() {
 	STEP="driver"
 	log "loading ar6003 ($AR6K_ARGS)"
 	# the driver asks the kernel for its firmware; mdev answers (from /opt/ar6k)
@@ -130,8 +133,6 @@ wifi_on() {
 	fi
 	echo > /proc/sys/kernel/hotplug
 	log "$IFACE is ready, MAC ..:..:..:${mac#*:*:*:}"
-
-	STEP="supplicant"
 	ifconfig lo 127.0.0.1 up
 	ifconfig $IFACE up || { log "ifconfig $IFACE up failed"; return 1; }
 	# the chip's power save is on after loading; Amazon's wifid has a switch to
@@ -139,6 +140,11 @@ wifi_on() {
 	glibc iwconfig $IFACE power off > $RUN/out 2>&1
 	log "power save off: status $?"
 	logfile $RUN/out 2
+}
+
+wifi_on() {
+	chip_up || return 1
+	STEP="supplicant"
 	# not through glibc(): $! must be wpa_supplicant itself
 	$TOOLS/lib/ld-linux.so.3 --library-path $TOOLS/lib $TOOLS/bin/wpa_supplicant \
 		-d -t -D wext -i $IFACE -c $RUN/wpa.conf > $RUN/wpa.out 2>&1 &
@@ -273,6 +279,67 @@ wifi_up() {
 	wifi_off
 }
 
+# scan_cells: iwlist's answer in $RUN/scan; status 0 if it lists a network.
+# iwlist keeps every byte of a name (\xHH), so Lectio gets it exactly.
+scan_cells() {
+	glibc iwlist $IFACE scan > $RUN/scan.tmp 2> $RUN/out
+	grep -q "Cell [0-9]" $RUN/scan.tmp && mv -f $RUN/scan.tmp $RUN/scan
+}
+
+# wifi_scan: the networks in range in $RUN/scan (iwlist's text, or wpa_cli's
+# scan_results if iwlist finds nothing; src/wifi.c reads both), then off
+wifi_scan() {
+	mkdir -p $RUN
+	[ -d $RUN/busy ] && wifi_down              # left on by a Lectio that stopped
+	TMPLOG=$RUN/scan.log
+	LOG=$US/.lectio/wifi-scan-log.txt          # its own: the connection after it keeps wifi-log.txt
+	mkdir -p $RUN/busy
+	: > $TMPLOG
+	T0=$(cut -d' ' -f1 /proc/uptime)
+	echo "$T0" > $RUN/t0
+	rm -f $RUN/scan
+	state scanning
+	log "Wi-Fi scan, kernel $(cut -d' ' -f3 /proc/version), $(mem_free) kB free"
+	if chip_up; then
+		STEP="scan"
+		i=0                                    # the chip may still be busy: a few tries
+		until scan_cells || [ $i -ge 5 ]; do
+			sleep 1
+			i=$((i + 1))
+		done
+		how=iwlist
+		if [ ! -f $RUN/scan ]; then            # no answer from iwlist: wpa_supplicant's list
+			how=wpa_cli
+			log "iwlist found nothing:"; logfile $RUN/out 3
+			printf 'ctrl_interface=%s\nap_scan=1\n' "$RUN/ctrl" > $RUN/wpa.conf
+			$TOOLS/lib/ld-linux.so.3 --library-path $TOOLS/lib $TOOLS/bin/wpa_supplicant \
+				-D wext -i $IFACE -c $RUN/wpa.conf > $RUN/wpa.out 2>&1 &
+			echo $! > $RUN/wpa.pid
+			sleep 1
+			glibc wpa_cli -p $RUN/ctrl -i $IFACE scan > /dev/null 2>&1
+			i=0
+			while [ $i -lt 8 ]; do
+				sleep 1
+				glibc wpa_cli -p $RUN/ctrl -i $IFACE scan_results > $RUN/scan.tmp 2> /dev/null
+				grep -q ':..:..:..:..:' $RUN/scan.tmp && mv -f $RUN/scan.tmp $RUN/scan && break
+				i=$((i + 1))
+			done
+		fi
+		n=0
+		[ -f $RUN/scan ] && n=$(($(grep -c -e "Cell [0-9]" -e ':..:..:..:..:' $RUN/scan)))
+		log "networks in range: $n (from $how; names in the list once each, 5 GHz left out)"
+		state "scanned $n"
+	else
+		log "failed at the $STEP step"
+		state "failed $STEP"
+	fi
+	wifi_off
+	log "$(mem_free) kB free"
+	rm -f $RUN/wpa.conf
+	rmdir $RUN/busy 2> /dev/null
+	sync
+}
+
 wifi_down() {
 	mkdir -p $RUN
 	TMPLOG=$RUN/on.log
@@ -289,7 +356,8 @@ wifi_down() {
 
 case $1 in
 on) wifi_up ;;
+scan) wifi_scan ;;
 off) wifi_down ;;
 test) wifi_test ;;
-*) echo "usage: wifi.sh on|off|test" >&2; exit 1 ;;
+*) echo "usage: wifi.sh on|off|scan|test" >&2; exit 1 ;;
 esac

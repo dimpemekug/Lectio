@@ -6,10 +6,17 @@ as written.
 
 ## Unreleased
 
-- **Wi-Fi transfer** (Home): Lectio connects to the network written in `.lectio/wifi.txt`
-  (the file is created to fill in the first time) and shows an address to open in a browser
-  on the same network. The page sends books to `books/` (several at once, with progress),
-  lists them with their size, downloads them and deletes them; the Kindle shows each
+- **Wi-Fi transfer** (Home): the first time, Lectio looks for the networks in range and lists
+  them by signal; the password is typed on an on-screen keyboard (5-way, three pages of keys,
+  hide or show with Menu) and saved in `.lectio/wifi.txt`, which can also be edited on a
+  computer. Menu on the transfer screens chooses another network; hidden networks are typed
+  by name; WEP and company (802.1x) networks are listed as not supported. Lectio then connects
+  and shows an address to open in a browser
+  on the same network, with a 5-digit PIN to type there: the page stays closed without it,
+  five wrong tries lock it until OK on the Kindle gives a new PIN (which also signs out every
+  browser), and the PIN is new each time. The page sends books to `books/` (several at once, with progress),
+  lists them with their size, downloads them and deletes them; books are chosen on a large
+  area of the page, or dropped on it from a computer; the Kindle shows each
   book that arrives or goes. Wi-Fi is on only on this screen: it goes off with Back, the
   power key, the USB cable or after 10 minutes without use. The library is updated on leaving.
   On the Kindle 4 NT it connects in about 4 s.

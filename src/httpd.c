@@ -68,6 +68,24 @@ static int header_param(const char *v, const char *key, char *out, size_t n)
 	return 0;
 }
 
+/* the value of cookie key in p..end ("a=1; key=v"), cut to n - 1 bytes */
+static void cookie_value(const char *p, const char *end, const char *key, char *out, size_t n)
+{
+	size_t k = strlen(key);
+
+	while (p < end) {
+		const char *semi = memchr(p, ';', end - p);
+		const char *stop = semi ? semi : end;
+		while (p < stop && *p == ' ')
+			p++;
+		if ((size_t)(stop - p) > k && !strncmp(p, key, k) && p[k] == '=') {
+			copy_trim(out, n, p + k + 1, stop - p - k - 1);
+			return;
+		}
+		p = stop + 1;
+	}
+}
+
 int http_parse_head(const char *head, struct http_req *r)
 {
 	const char *line = head, *eol, *sp, *sp2, *q;
@@ -109,6 +127,8 @@ int http_parse_head(const char *head, struct http_req *r)
 			r->chunked = !!strcasestr(value, "chunked");
 		else if (!strcasecmp(name, "Expect"))
 			r->expect_continue = !strcasecmp(value, "100-continue");
+		else if (!strcasecmp(name, "Cookie"))     /* "a=1; lectio=...; b=2", read from the line */
+			cookie_value(colon + 1, eol, "lectio", r->cookie, sizeof r->cookie);
 	}
 	return 0;
 }
@@ -608,11 +628,20 @@ static const char style[] =
 	"button{font:inherit;font-weight:600;border-radius:999px;padding:.5em 1.3em;cursor:pointer}"
 	".go{background:#111;color:#fff;border:2px solid #111}.go:disabled{opacity:.4}"
 	".del{background:#fff;color:#111;border:2px solid #111;padding:.2em .9em;font-size:.85em}"
-	"input[type=file]{width:100%;margin:.3em 0 .8em}"
+	"#f{display:block;width:100%;margin:.5em 0 .8em}"
+	/* with the script, a large area in place of the browser's small button */
+	".js #f{position:absolute;width:1px;height:1px;margin:0;opacity:0}"
+	".pick{display:none}.js .pick{display:block;text-align:center;border:3px dashed #111;border-radius:14px;"
+	"padding:1.1em .8em;margin:.6em 0;background:#fff;cursor:pointer;font-weight:700;font-size:1.2em}"
+	".pick svg{display:block;margin:0 auto .3em}.pick small{display:block;font-weight:400;font-size:.75em;color:#555}"
+	".pick:hover,.pick.over{background:#f4f4f4}.pick.over{border-style:solid}"
+	"#f:focus+.pick{outline:3px solid #111;outline-offset:3px}"
+	"#names{margin:0 0 .9em;color:#333;word-break:break-word}#names:empty{display:none}"
+	"#go{width:100%;padding:.75em 1.3em;font-size:1.1em}"
 	"ul{list-style:none;padding:0;margin:0}"
 	"li{display:flex;align-items:center;gap:.8em;padding:.55em 0;border-bottom:1px solid #ddd}"
 	"li a{flex:1;color:#111;word-break:break-word}li .size{color:#666;white-space:nowrap;font-size:.9em}"
-	"form.inline{margin:0}#st{margin-left:.6em;color:#333}"
+	"form.inline{margin:0}#st{display:block;text-align:center;margin-top:.5em;color:#333}"
 	".foot{color:#666;font-size:.9em;margin-top:1.5em}";
 
 static void page_message(struct out *o, const char *query)
@@ -669,7 +698,13 @@ static void page(struct httpd *h, struct out *o, const char *query)
 	out_html(o, tr("Choose books (EPUB, PDF, MOBI, FB2, TXT)"));
 	out_s(o, "</b></label><input id=f type=file name=book multiple "
 	         "accept='.epub,.pdf,.mobi,.fb2,.txt,application/epub+zip,application/pdf,text/plain'>"
-	         "<button class=go id=go type=submit>");
+	         "<label class=pick id=pick for=f><svg width=34 height=34 viewBox='0 0 24 24' fill=none stroke=#111 "
+	         "stroke-width=2 stroke-linecap=round stroke-linejoin=round aria-hidden=true>"
+	         "<path d='M12 16V4M7 9l5-5 5 5M4 15v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4'/></svg>");
+	out_html(o, tr("Choose files"));
+	out_s(o, "<small>");
+	out_html(o, tr("or drop them here"));
+	out_s(o, "</small></label><div id=names></div><button class=go id=go type=submit>");
 	out_html(o, tr("Send to the Kindle"));
 	out_s(o, "</button><span id=st></span></form>");
 
@@ -707,9 +742,23 @@ static void page(struct httpd *h, struct out *o, const char *query)
 	}
 	out_html(o, tr("Press Back on the Kindle to switch Wi-Fi off."));
 	out_s(o, "</p><script>(function(){var f=document.getElementById('up'),b=document.getElementById('go'),"
-	         "s=document.getElementById('st');if(!window.FormData||!window.XMLHttpRequest)return;"
-	         "f.onsubmit=function(e){var i=document.getElementById('f');if(!i.files.length){e.preventDefault();return}"
-	         "e.preventDefault();var x=new XMLHttpRequest();x.open('POST','/upload');"
+	         "s=document.getElementById('st'),i=document.getElementById('f'),k=document.getElementById('pick'),"
+	         "m=document.getElementById('names');if(!window.FormData||!window.XMLHttpRequest)return;"
+	         "f.className+=' js';"
+	         /* what was chosen, under the area; Send only with something to send */
+	         "function show(){var n=i.files.length,a=[],j;for(j=0;j<n;j++)a.push(i.files[j].name);"
+	         "m.textContent=n?(n>1?\"");
+	out_js(o, tr("%d files chosen"));
+	out_s(o, "\".replace('%d',n)+': ':'')+a.join(', '):\"");
+	out_js(o, tr("No file chosen"));
+	out_s(o, "\";b.disabled=!n}i.onchange=show;show();"
+	         /* files dragged from the computer onto the area */
+	         "k.ondragover=function(e){e.preventDefault();k.className='pick over'};"
+	         "k.ondragleave=function(){k.className='pick'};"
+	         "k.ondrop=function(e){e.preventDefault();k.className='pick';"
+	         "if(e.dataTransfer&&e.dataTransfer.files.length){try{i.files=e.dataTransfer.files}catch(x){}show()}};"
+	         "f.onsubmit=function(e){e.preventDefault();if(!i.files.length)return;"
+	         "var x=new XMLHttpRequest();x.open('POST','/upload');"
 	         "x.upload.onprogress=function(p){if(p.lengthComputable)s.textContent=\"");
 	out_js(o, tr("Sending"));
 	out_s(o, " \"+Math.round(p.loaded*100/p.total)+'%'};x.onload=function(){location.href=x.responseURL||'/'};"
@@ -718,6 +767,41 @@ static void page(struct httpd *h, struct out *o, const char *query)
 	out_s(o, "\";b.disabled=false};b.disabled=true;s.textContent=\"");
 	out_js(o, tr("Sending"));
 	out_s(o, "\";x.send(new FormData(f))}})()</script></body></html>\n");
+}
+
+/* The page before the PIN: the PIN field, and why the last try failed. */
+static void login_page(struct httpd *h, struct out *o, const char *query)
+{
+	char v[16], text[200];
+
+	reply_head(o, "200 OK", "text/html; charset=utf-8");
+	out_s(o, "<!doctype html><html><head><meta charset=utf-8>"
+	         "<meta name=viewport content='width=device-width,initial-scale=1'><title>Lectio</title><style>");
+	out_s(o, style);
+	out_s(o, "#pin{font:inherit;font-size:2em;letter-spacing:.3em;width:7em;padding:.2em .4em;"
+	         "border:2px solid #111;border-radius:12px;margin:.3em .6em .3em 0;text-align:center}"
+	         "</style></head><body><h1>Lectio</h1><p class=sub>");
+	out_html(o, tr("Send books to the Kindle over Wi-Fi"));
+	out_s(o, "</p>");
+	if (h->locked || (http_form_value(query, "try", v, sizeof v) && !strcmp(v, "locked"))) {
+		out_s(o, "<p class=msg>");
+		out_html(o, tr("Too many wrong PINs. Press OK on the Kindle for a new PIN."));
+		out_s(o, "</p>");
+	} else if (http_form_value(query, "try", v, sizeof v) && !strcmp(v, "wrong")) {
+		int left = HTTPD_PIN_TRIES - h->wrong;
+		snprintf(text, sizeof text, left == 1 ? tr("Wrong PIN: 1 try left") : tr("Wrong PIN: %d tries left"), left);
+		out_s(o, "<p class=msg>");
+		out_html(o, text);
+		out_s(o, "</p>");
+	}
+	out_s(o, "<form class=box method=post action=/login><label for=pin><b>");
+	out_html(o, tr("Type the PIN shown on the Kindle"));
+	out_f(o, "</b></label><br><input id=pin name=pin inputmode=numeric pattern='[0-9]*' maxlength=%d "
+	         "autocomplete=off autofocus required><button class=go type=submit>", HTTPD_PIN_LEN);
+	out_html(o, tr("Open"));
+	out_s(o, "</button></form><p class=foot>");
+	out_html(o, tr("The PIN changes each time the Wi-Fi transfer starts."));
+	out_s(o, "</p></body></html>\n");
 }
 
 /* ---- requests ------------------------------------------------------------------------------- */
@@ -866,21 +950,74 @@ static void do_upload(struct httpd *h, int fd, struct out *o, const struct http_
 	reply_redirect(o, to);
 }
 
+/* a small form body into body (n bytes); -1 after answering 400 */
+static int read_form(struct httpd *h, int fd, struct out *o, const struct http_req *r,
+                     const char *early, size_t nearly, char *body, size_t n)
+{
+	size_t len = nearly;
+	long k;
+
+	if (r->length < 0 || r->length >= (long long)n) {
+		reply_error(o, "400 Bad Request", "bad form");
+		return -1;
+	}
+	memcpy(body, early, nearly);
+	while ((long long)len < r->length && (k = rd(fd, body + len, r->length - len, h->io_ms)) > 0)
+		len += k;
+	body[len] = 0;
+	return 0;
+}
+
+/* the same, without telling how many first characters were right */
+static int same(const char *a, const char *b, size_t n)
+{
+	unsigned char d = 0;
+	size_t i;
+
+	for (i = 0; i < n; i++)
+		d |= (unsigned char)a[i] ^ (unsigned char)b[i];
+	return d == 0;
+}
+
+static int signed_in(const struct httpd *h, const struct http_req *r)
+{
+	return h->token[0] && strlen(r->cookie) == strlen(h->token) && same(r->cookie, h->token, strlen(h->token));
+}
+
+static void do_login(struct httpd *h, int fd, struct out *o, const struct http_req *r,
+                     const char *early, size_t nearly)
+{
+	char body[256], pin[32];
+
+	if (read_form(h, fd, o, r, early, nearly, body, sizeof body))
+		return;
+	if (h->locked) {
+		reply_redirect(o, "/?try=locked");
+		return;
+	}
+	if (http_form_value(body, "pin", pin, sizeof pin) && strlen(pin) == HTTPD_PIN_LEN &&
+	    same(pin, h->pin, HTTPD_PIN_LEN)) {
+		out_f(o, "HTTP/1.1 303 See Other\r\nLocation: /\r\n"
+		         "Set-Cookie: lectio=%s; Path=/; HttpOnly; SameSite=Strict\r\n"
+		         "Content-Length: 0\r\nConnection: close\r\n\r\n", h->token);
+		if (h->hooks.pin)
+			h->hooks.pin(HTTPD_PIN_OK, h->wrong);
+		return;
+	}
+	if (++h->wrong >= HTTPD_PIN_TRIES)
+		h->locked = 1;
+	if (h->hooks.pin)
+		h->hooks.pin(h->locked ? HTTPD_PIN_LOCKED : HTTPD_PIN_WRONG, h->wrong);
+	reply_redirect(o, h->locked ? "/?try=locked" : "/?try=wrong");
+}
+
 static void do_delete(struct httpd *h, int fd, struct out *o, const struct http_req *r,
                       const char *early, size_t nearly)
 {
 	char body[2048], name[512], path[600];
-	size_t len = nearly;
-	long n;
 
-	if (r->length < 0 || r->length >= (long long)sizeof body) {
-		reply_error(o, "400 Bad Request", "bad form");
+	if (read_form(h, fd, o, r, early, nearly, body, sizeof body))
 		return;
-	}
-	memcpy(body, early, nearly);
-	while ((long long)len < r->length && (n = rd(fd, body + len, r->length - len, h->io_ms)) > 0)
-		len += n;
-	body[len] = 0;
 	if (!http_form_value(body, "name", name, sizeof name) || book_path(h, name, path, sizeof path)) {
 		reply_redirect(o, "/?error=missing");
 		return;
@@ -924,6 +1061,7 @@ void httpd_serve(struct httpd *h, int fd)
 	struct http_req r;
 	struct out *o = malloc(sizeof *o);
 	long n;
+	int in, login;
 
 	if (!o)
 		return;
@@ -953,15 +1091,23 @@ void httpd_serve(struct httpd *h, int fd)
 		reply_error(o, "411 Length Required", "send a Content-Length");
 		goto done;
 	}
-	if (r.expect_continue && send_all(fd, "HTTP/1.1 100 Continue\r\n\r\n", 25, h->io_ms))
+	in = signed_in(h, &r);
+	login = !strcmp(r.method, "POST") && !strcmp(r.path, "/login");
+	if (r.expect_continue && (in || login) && send_all(fd, "HTTP/1.1 100 Continue\r\n\r\n", 25, h->io_ms))
 		goto done;
 	/* body bytes that came with the head; never more than Content-Length */
 	n = (long)(head + len - end);
 	if (r.length >= 0 && n > r.length)
 		n = (long)r.length;
 	if (!strcmp(r.method, "GET") && !strcmp(r.path, "/"))
-		page(h, o, r.query);
-	else if (!strcmp(r.method, "GET") && !strncmp(r.path, "/b/", 3))
+		in ? page(h, o, r.query) : login_page(h, o, r.query);
+	else if (login)
+		do_login(h, fd, o, &r, end, n);
+	else if (!in && (!strcmp(r.method, "GET") || !strcmp(r.method, "POST"))) {
+		if (r.length > 0 && r.length - n <= HTTPD_DRAIN_MAX)
+			drain(fd, r.length - n, h->io_ms);    /* so the browser reads the answer */
+		reply_redirect(o, "/");                    /* the PIN first */
+	} else if (!strcmp(r.method, "GET") && !strncmp(r.path, "/b/", 3))
 		do_download(h, o, r.path + 3);
 	else if (!strcmp(r.method, "POST") && !strcmp(r.path, "/upload"))
 		do_upload(h, fd, o, &r, end, n);
@@ -977,6 +1123,58 @@ done:
 }
 
 /* ---- the listening socket ---------------------------------------------------------------- */
+
+/* n random bytes from /dev/urandom; 0, or -1 if the clock had to stand in */
+static int random_bytes(unsigned char *p, size_t n)
+{
+	int fd = open("/dev/urandom", O_RDONLY);
+	size_t got = 0;
+	long r;
+
+	if (fd >= 0) {
+		while (got < n && (r = read(fd, p + got, n - got)) > 0)
+			got += r;
+		close(fd);
+	}
+	if (got == n)
+		return 0;
+	{
+		struct timespec t;
+		unsigned x;
+		clock_gettime(CLOCK_MONOTONIC, &t);
+		x = (unsigned)t.tv_nsec ^ (unsigned)t.tv_sec * 2654435761u ^ (unsigned)getpid() << 16;
+		for (; got < n; got++) {
+			x = x * 1103515245u + 12345u;
+			p[got] = (unsigned char)(x >> 16);
+		}
+	}
+	return -1;
+}
+
+int httpd_new_pin(struct httpd *h, const char *pin)
+{
+	unsigned char b[64];
+	int i = 0, k = 0, rc = 0;
+
+	h->wrong = h->locked = 0;
+	rc = random_bytes(b, 16);                  /* a new cookie: 128 random bits in hex */
+	for (i = 0; i < 16; i++)
+		snprintf(h->token + 2 * i, 3, "%02x", b[i]);
+	i = 0;
+	if (pin) {
+		snprintf(h->pin, sizeof h->pin, "%s", pin);
+		return 0;
+	}
+	while (k < HTTPD_PIN_LEN) {
+		if (i == 0)
+			rc |= random_bytes(b, sizeof b);
+		if (b[i] < 250)                        /* 250 = 25 * 10: every digit as likely */
+			h->pin[k++] = (char)('0' + b[i] % 10);
+		i = (i + 1) % (int)sizeof b;
+	}
+	h->pin[k] = 0;
+	return rc;
+}
 
 static long now_ms(void)
 {
@@ -999,6 +1197,7 @@ int httpd_open(struct httpd *h, int port, const char *dir, const struct httpd_ho
 	if (hooks)
 		h->hooks = *hooks;
 	h->io_ms = HTTPD_IO_MS;
+	httpd_new_pin(h, NULL);
 	if ((h->lfd = socket(AF_INET, SOCK_STREAM, 0)) < 0)
 		return -1;
 	setsockopt(h->lfd, SOL_SOCKET, SO_REUSEADDR, &one, sizeof one);

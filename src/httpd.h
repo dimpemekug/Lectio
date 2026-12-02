@@ -1,5 +1,6 @@
 /* The small web server of the Wi-Fi transfer (httpd.c): one page to send books
- * to the books folder, download them and delete them. No MuPDF and nothing of
+ * to the books folder, download them and delete them, open only to a browser
+ * that typed the PIN the Kindle shows (then a cookie lets it in). No MuPDF and nothing of
  * the Kindle, so tests/unit/httpd_test.c builds it alone and talks to it over
  * sockets on the PC. One request per connection, served to the end before the
  * next; idle connections (browsers open some in advance) wait in a small set. */
@@ -17,6 +18,7 @@ struct http_req {
 	char boundary[72];                         /* multipart/form-data; "" otherwise */
 	int chunked;                               /* Transfer-Encoding: chunked (refused) */
 	int expect_continue;                       /* Expect: 100-continue (curl) */
+	char cookie[40];                           /* the value of the lectio= cookie; "" if none */
 };
 
 /* The request line and headers, up to the empty line. 0, or -1 if malformed. */
@@ -63,12 +65,18 @@ int mp_feed(struct mp *m, const char *p, size_t n);
 #define HTTPD_IDLE_MS    15000                 /* a waiting connection is closed after this */
 #define HTTPD_IO_MS      20000                 /* a request stalled this long is given up */
 #define HTTPD_SPARE      (2LL << 20)           /* kept free on the drive by uploads */
+#define HTTPD_PIN_LEN    5                     /* digits */
+#define HTTPD_PIN_TRIES  5                     /* wrong PINs, then no more tries until a new PIN */
+#define HTTPD_DRAIN_MAX  (1LL << 20)           /* a body sent without the PIN is read up to this */
+
+enum httpd_pin_event { HTTPD_PIN_OK, HTTPD_PIN_WRONG, HTTPD_PIN_LOCKED };
 
 struct httpd_hooks {
 	void (*receiving)(const char *name);       /* an upload starts */
 	void (*received)(const char *name, long long bytes);   /* saved in the folder */
 	void (*deleting)(const char *name);        /* a book is about to be deleted */
 	long long (*free_bytes)(const char *dir);  /* NULL: statvfs */
+	void (*pin)(int event, int wrong);         /* a browser typed the PIN: right, wrong, too often */
 };
 struct httpd {
 	int lfd, port;
@@ -78,10 +86,18 @@ struct httpd {
 	struct httpd_hooks hooks;
 	int io_ms;
 	long served;                               /* requests answered */
+	char pin[HTTPD_PIN_LEN + 1];               /* shown on the Kindle, typed in the browser */
+	char token[33];                            /* the cookie of the browsers that typed it */
+	int wrong, locked;                         /* wrong PINs since the last new one; locked: no more */
 };
 
-/* Listen on port (0: any free one, then in h->port) for the folder dir. 0, or -1. */
+/* Listen on port (0: any free one, then in h->port) for the folder dir, with a
+ * random PIN and cookie. 0, or -1. */
 int httpd_open(struct httpd *h, int port, const char *dir, const struct httpd_hooks *hooks);
+/* A new PIN (pin, or random digits when NULL) and a new cookie: the wrong
+ * tries start again, and every browser, those already in too, types the new PIN.
+ * 0, or -1 if /dev/urandom could not be read (the clock stood in for it). */
+int httpd_new_pin(struct httpd *h, const char *pin);
 /* Accept and answer what arrives within timeout_ms. Requests answered. */
 int httpd_poll(struct httpd *h, int timeout_ms);
 void httpd_serve(struct httpd *h, int fd);     /* one request on fd, which is left open */

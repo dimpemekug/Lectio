@@ -6,7 +6,7 @@ Tre livelli, tutti sul Mac o sul PC, senza Kindle e senza libri veri:
 |---|---|---|---|
 | **Unitari** (`unit/`) | le regole senza MuPDF: posizioni, impostazioni, giochi, libreria, calcoli del lettore, disegno, tasti, traduzioni, limiti di scrittura di `flash.sh` | `make test` | ~2 s |
 | **Prestazioni** (`perf/`) | i percorsi caldi, con un limite di tempo largo | `make perf` | ~3 s |
-| **End-to-end** (`e2e/`) | sessioni intere nel simulatore: tasti veri, schermate confrontate con le immagini di riferimento, file scritti sul «disco» | `make e2e` | ~10 s |
+| **End-to-end** (`e2e/`) | sessioni intere nel simulatore: tasti veri, schermate confrontate con le immagini di riferimento, file scritti sul «disco» | `make e2e` | ~20 s |
 
 `make test-all` li esegue tutti e tre. Ogni comando compila prima ciò che gli serve
 (la prima volta anche MuPDF per il PC, che richiede qualche minuto).
@@ -36,8 +36,11 @@ tests/
 │   ├── cpuboost_test.c   src/cpuboost.c  CPU al massimo dopo un tasto, minimo di nuovo dopo la pausa
 │   ├── flash_test.sh     scripts/flash.sh  scritture permesse prima del ripristino USB provato
 │   ├── httpd_test.c      src/httpd.c     richieste, nomi sicuri, multipart a pezzi; pagina, caricamento,
-│   │                                     spazio esaurito, eliminazione, scaricamento su socket veri
-│   ├── wifistate_test.c  src/wifi.c      lo stato scritto da wifi.sh, la rete in wifi.txt
+│   │                                     spazio esaurito, eliminazione, scaricamento su socket veri;
+│   │                                     PIN, cookie, blocco dopo 5 errori, area per scegliere i file
+│   ├── wifistate_test.c  src/wifi.c      lo stato scritto da wifi.sh, le reti di iwlist e wpa_cli,
+│   │                                     wifi.txt scritto dal Kindle, le password accettate
+│   ├── osk_test.c        src/osk.c       il tastierino: tasti, spostamenti, scrittura, limiti
 │   └── wifi_test.sh      rootfs/etc/wifi.sh  da .lectio/wifi.txt alla configurazione di wpa_supplicant
 ├── perf/
 │   ├── perf.h/.c         MEASURE e perf_report (media, limite)
@@ -54,7 +57,8 @@ tests/
 Le regole stanno in file che non usano MuPDF né il dispositivo, così i test le compilano da
 sole: `libmeta.c` (libreria), `bookcalc.c` (aritmetica del lettore), `draw.c` (forme),
 `keys.c` (tasti), `refresh.c` (quale parte del pannello aggiornare), `lang.c`, `pos.c`, `settings.c`, `sudoku.c`, `checkers.c`, `chess.c`,
-`httpd.c` (il server web del trasferimento Wi-Fi, provato anche su socket veri del PC).
+`httpd.c` (il server web del trasferimento Wi-Fi, provato anche su socket veri del PC), `osk.c`
+(il tastierino sullo schermo), le regole di `wifi.c` (reti trovate, `wifi.txt`).
 Ciò che viene dal sistema arriva da fuori: `tr()` e `logmsg()` dai test, l'ora a
 `key_filter()`, i percorsi ai file delle posizioni.
 
@@ -88,8 +92,10 @@ salvato, pagina già pronta girando avanti e indietro, giri di pagina in coda co
 dall'indice della libreria, libro comparso a Lectio spento, copertine cancellate rifatte, preparazione delle copertine rimandata con Indietro, righe di memoria nel log, note e link con il ritorno, evidenziazioni (anche dopo un cambio
 di carattere) e My Clippings.txt, esplora file con cartelle protette, margini cambiati senza riaprire,
 progressi in Libreria al ritorno dal libro, cancellazione di un libro, copertina dello
-screensaver salvata, trasferimento Wi-Fi (rete mancante con il modello di `wifi.txt` scritto, rete non
-trovata, un libro caricato e uno eliminato via HTTP con la Libreria aggiornata, cavo USB che spegne
+screensaver salvata, trasferimento Wi-Fi (senza rete: ricerca, elenco per segnale e modello di `wifi.txt` scritto;
+password scritta col tastierino e salvata, troppo corta, ritrovata e corretta dopo un errore;
+rete aperta con lettere accentate, rete aziendale non supportata, rete nascosta scritta a mano,
+Menu che cambia rete; senza PIN niente libri, poi il PIN giusto; rete non trovata, un libro caricato e uno eliminato via HTTP con la Libreria aggiornata, cavo USB che spegne
 il Wi-Fi), tipo di refresh quando si sposta la selezione (area a 1 bit nelle liste, a grigi nella
 griglia), e una navigazione lunga in cui il pannello, rifatto refresh dopo refresh, coincide
 sempre con lo schermo.
@@ -115,7 +121,8 @@ confronto perché dipende dal disco del computer.
   sul PC solo `guard()`, cioè dove può scrivere).
 - **Wi-Fi**: driver, firmware e `wpa_supplicant` sono quelli di Amazon e girano solo sul Kindle;
   di `wifi.sh` si prova sul PC solo `wifi_conf()`, con un `wpa_passphrase` finto. Sul PC
-  `wifi.c` finge la rete (pronta su 127.0.0.1, o fallita con `LECTIO_WIFI_FAIL`), così gli e2e
+  `wifi.c` finge la rete (pronta su 127.0.0.1, o fallita con `LECTIO_WIFI_FAIL`) e la ricerca
+  (il testo di `iwlist` nel file indicato da `LECTIO_WIFI_SCAN`), così gli e2e
   provano la schermata e il server web veri; si prova a mano la connessione (sotto).
 - **Rendering vero dell'e-ink** (forme d'onda, ghosting, tempi del pannello): il simulatore
   mostra i pixel, non come li disegna il pannello.
@@ -154,8 +161,16 @@ Dopo un'installazione (`make release`, INSTALL.md), con un libro lungo e uno PDF
     `lectio-flash/wifi-test.log` finisce con `RESULT: OK`, e il modulo `ar6003` non è più
     caricato (riga `rmmod: status 0`). Ripetere con una password sbagliata: `FAILED at the
     association step`, e il Kindle resta usabile.
-12. **Trasferimento Wi-Fi**: Home → Trasferimento Wi-Fi si collega entro un minuto e mostra
-    l'indirizzo; aperto dal telefono, la pagina carica due libri insieme (con l'avanzamento),
+12. **Scelta della rete**: senza `.lectio/wifi.txt`, Trasferimento Wi-Fi cerca le reti in
+    pochi secondi e le elenca con le tacche del segnale (`.lectio/wifi-scan-log.txt` dice
+    `from iwlist`). Scelta la rete e scritta la password col tastierino, si collega; una
+    password sbagliata porta alla schermata d'errore, e OK (Reti) riapre il tastierino con la
+    password salvata da correggere.
+13. **Trasferimento Wi-Fi**: Home → Trasferimento Wi-Fi si collega entro un minuto e mostra
+    l'indirizzo e il PIN; aperto dal telefono, la pagina chiede il PIN (uno sbagliato dice
+    quanti tentativi restano; cinque bloccano finché OK sul Kindle non dà un PIN nuovo).
+    Col PIN giusto, l'area grande «Scegli i file» apre la scelta dei file (dal computer si
+    possono anche trascinare sopra) e la pagina carica due libri insieme (con l'avanzamento),
     ne scarica uno e ne elimina uno, e il Kindle aggiorna i conteggi. Con Indietro il Wi-Fi si
     spegne (`.lectio/wifi-log.txt` finisce con `rmmod: status 0`) e la Libreria mostra il libro
     nuovo e non più quello eliminato. Ripetere col cavo USB inserito mentre la pagina è aperta:

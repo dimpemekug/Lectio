@@ -61,6 +61,10 @@ void gfx_text_fit(int x, int baseline, int px, int gray, const char *s, int maxw
 void gfx_message(const char *s);
 void gfx_text_bold(int x, int baseline, int px, int gray, const char *s);
 int gfx_symbol(int cx, int cy, int px, int gray, int rune);   /* -1: no symbol font */
+/* Text as it is, never through tr(): names of networks, what the user types.
+ * heavy: the bold font. */
+int gfx_text_w_as_is(const char *s, int px, int heavy);
+void gfx_text_fit_as_is(int x, int baseline, int px, int gray, const char *s, int maxw, int heavy);
 int key_wait(void);                            /* next key; KNONE = USB cable plugged in */
 /* Boxed list over the current screen. Returns the chosen entry, or -1 with
  * *key = KBACK/KMENU (closed), KHOME, KPOWER or KNONE (USB). */
@@ -107,6 +111,10 @@ int browse_count(void);                        /* books on the drive */
 
 /* transfer.c: Home -> Wi-Fi transfer; returns SCR_HOME, SCR_POWER or SCR_USB */
 int transfer_run(void);
+/* wifipick.c: look for networks, choose one, type its password; WIFI_TXT is
+ * written. -1 when a network was saved (connect to it now), else the screen
+ * to go to (SCR_HOME, SCR_POWER, SCR_USB). */
+int wifi_pick(void);
 
 /* reader.c */
 int reader_run(const char *name);

@@ -20,17 +20,21 @@ void gfx_init(void)
 		logmsg("no symbol font: chess pieces are letters");
 }
 
-static int text_w(fz_font *f, const char *s, int px)
+static int text_w_as_is(fz_font *f, const char *s, int px)
 {
 	float w = 0;
 	int c;
 
-	s = tr(s);
 	while (*s) {
 		s += fz_chartorune(&c, s);
 		w += fz_advance_glyph(ctx, f, fz_encode_character(ctx, f, c), 0);
 	}
 	return (int)(w * px + 0.5f);
+}
+
+static int text_w(fz_font *f, const char *s, int px)
+{
+	return text_w_as_is(f, tr(s), px);
 }
 
 int gfx_text_w(const char *s, int px)
@@ -82,18 +86,18 @@ int gfx_symbol(int cx, int cy, int px, int gray, int rune)
 	return 0;
 }
 
-/* Draw s, cutting it down to "..." if wider than maxw. */
-static void text_fit(fz_font *f, int x, int baseline, int px, int gray, const char *s, int maxw)
+/* Draw s as it is (no tr()), cutting it down to "..." if wider than maxw. */
+static void text_fit_as_is(fz_font *f, int x, int baseline, int px, int gray, const char *s, int maxw)
 {
 	char buf[256], src[256];
 	size_t n;
 
-	snprintf(src, sizeof src, "%s", tr(s));    /* truncate the translated text */
+	snprintf(src, sizeof src, "%s", s);
 	s = src;
 	n = strlen(s);
 	if (n > sizeof buf - 4)
 		n = sizeof buf - 4;
-	else if (text_w(f, s, px) <= maxw) {
+	else if (text_w_as_is(f, s, px) <= maxw) {
 		draw_text(f, x, baseline, px, gray, s);
 		return;
 	}
@@ -105,7 +109,7 @@ static void text_fit(fz_font *f, int x, int baseline, int px, int gray, const ch
 				m--;
 			memcpy(buf, s, m);
 			strcpy(buf + m, "...");
-			if (text_w(f, buf, px) <= maxw)
+			if (text_w_as_is(f, buf, px) <= maxw)
 				lo = mid;
 			else
 				hi = mid - 1;
@@ -117,6 +121,22 @@ static void text_fit(fz_font *f, int x, int baseline, int px, int gray, const ch
 	memcpy(buf, s, n);
 	strcpy(buf + n, "...");
 	draw_text(f, x, baseline, px, gray, buf);
+}
+
+/* Draw s, translated, cutting it down to "..." if wider than maxw. */
+static void text_fit(fz_font *f, int x, int baseline, int px, int gray, const char *s, int maxw)
+{
+	text_fit_as_is(f, x, baseline, px, gray, tr(s), maxw);
+}
+
+int gfx_text_w_as_is(const char *s, int px, int heavy)
+{
+	return text_w_as_is(heavy ? bold : font, s, px);
+}
+
+void gfx_text_fit_as_is(int x, int baseline, int px, int gray, const char *s, int maxw, int heavy)
+{
+	text_fit_as_is(heavy ? bold : font, x, baseline, px, gray, s, maxw);
 }
 
 void gfx_text_fit(int x, int baseline, int px, int gray, const char *s, int maxw)

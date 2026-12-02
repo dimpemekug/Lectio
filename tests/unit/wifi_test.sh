@@ -108,6 +108,14 @@ check "Senza ssid= si ferma" no_ssid
 missing() { rm -f "$T/wifi.txt"; ! conf && says "missing"; }
 check "Senza wifi.txt si ferma" missing
 
+# the file as the Kindle writes it (wifi_txt_make in src/wifi.c), comments on top
+from_kindle() {
+	net '# Lectio: the Wi-Fi network for sending books (Home > Wi-Fi transfer).\n# Choose it on the Kindle (Menu on that screen), or write the network name\nssid=Caff\303\250 Rossi\npassword=pa=ss #1 \n'
+	conf && has "	ssid=43616666c3a820526f737369" && [ "$(sed -n 1p "$T/args")" = "$(printf 'Caff\303\250 Rossi')" ] &&
+		[ "$(sed -n 2p "$T/args")" = "pa=ss #1 " ]
+}
+check "Il wifi.txt scritto dal Kindle arriva uguale: =, #, spazi e lettere accentate" from_kindle
+
 psk_fails() { net 'ssid=Casa\npassword=segreta123\n'; WIFI_PSK=no_psk; ! conf && says "wpa_passphrase"; }
 check "Se wpa_passphrase non risponde si ferma" psk_fails
 

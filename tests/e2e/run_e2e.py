@@ -23,6 +23,7 @@ import tempfile
 import threading
 import time
 import unittest
+import http.cookiejar
 import urllib.parse
 import urllib.request
 
@@ -779,13 +780,54 @@ class Sistema(E2E):
 
 
 # the Wi-Fi transfer screen: the address (its port changes) and the free space of the test disk
-WIFI_URL = (0, 190, W, 70)
+WIFI_URL = (0, 125, W, 55)
+WIFI_PIN = (0, 255, W, 70)                     # random each time
 WIFI_FREE_SPACE = (0, 505, W, 32)
 WIFI_TXT = "ssid=Casa\npassword=segreta123\n"
+# what iwlist answers on the Kindle (wireless_tools 29), for the pretend search
+IWLIST = """wlan0     Scan completed :
+          Cell 01 - Address: 4C:BA:7D:38:87:E5
+                    ESSID:"Casa"
+                    Frequency:2.422 GHz (Channel 3)
+                    Quality=40/94  Signal level=-60 dBm  Noise level=-95 dBm
+                    Encryption key:on
+                    IE: IEEE 802.11i/WPA2 Version 1
+                        Authentication Suites (1) : PSK
+          Cell 02 - Address: 11:22:33:44:55:66
+                    ESSID:"Caff\\xC3\\xA8 Rossi"
+                    Frequency:2.437 GHz (Channel 6)
+                    Quality=20/94  Signal level=-78 dBm
+                    Encryption key:off
+          Cell 03 - Address: 11:22:33:44:55:77
+                    ESSID:"Ufficio"
+                    Frequency:2.462 GHz (Channel 11)
+                    Signal level=-70 dBm
+                    Encryption key:on
+                    IE: IEEE 802.11i/WPA2 Version 1
+                        Authentication Suites (1) : 802.1x
+"""
+# the keyboard's first page (src/osk.c), to type with the 5-way
+OSK_ROWS = ["1234567890", "qwertyuiop", "asdfghjkl@", "zxcvbnm.-_"]
+
+
+def osk_keys(text, row=1, col=0):
+    """The 5-way presses that type text (lowercase and digits) from the q, then OK."""
+    keys = ""
+    for ch in text:
+        r = next(i for i, l in enumerate(OSK_ROWS) if ch in l)
+        c = OSK_ROWS[r].index(ch)
+        keys += ("s" * (r - row) if r > row else "w" * (row - r)) + ("d" * (c - col) if c > col else "a" * (col - c)) + "e"
+        row, col = r, c
+    return keys + "s" * (4 - row) + "d" * (4 - col // 2) + "e"   # the actions row: OK
+
+
+def scan_file(s):
+    with open(os.path.join(s.dir, "scan.txt"), "w") as f:
+        f.write(IWLIST)
 
 
 class TrasferimentoWiFi(E2E):
-    def open_transfer(self, **kw):
+    def open_transfer(self, login=True, **kw):
         """Home -> Wi-Fi transfer with the PC's pretend Wi-Fi; the session and the page's address."""
         s = self.session(env={"LECTIO_WIFI_PORT": "0"},
                          prepare=lambda s: s.write(".lectio/wifi.txt", WIFI_TXT), **kw)
@@ -793,18 +835,133 @@ class TrasferimentoWiFi(E2E):
         start = s.mark()
         s.send("e")
         i = s.wait_line(lambda l: l.startswith("[wifi http "), start=start)
-        return s, "http://127.0.0.1:%d" % int(s.lines[i][len("[wifi http "):-1])
+        url = "http://127.0.0.1:%d" % int(s.lines[i][len("[wifi http "):-1])
+        self.web = self.browser()
+        if login:                              # the PIN the Kindle shows
+            answer = self.login(self.web, url, self.pin(s, start))
+            self.assertEqual(answer.url, url + "/")
+        return s, url
 
-    def test_senza_rete_scrive_un_modello(self):
-        """Senza .lectio/wifi.txt la schermata spiega cosa scrivere e Lectio crea il file da riempire"""
-        s = self.session()
+    @staticmethod
+    def browser():
+        """A browser of its own: cookies kept, redirects followed."""
+        return urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
+
+    @staticmethod
+    def pin(s, start=0):
+        """The last PIN the Kindle showed after start."""
+        i = s.wait_line(lambda l: l.startswith("[wifi pin "), start=start)
+        while True:
+            try:
+                i = s.wait_line(lambda l: l.startswith("[wifi pin "), start=i + 1, timeout=0.2)
+            except AssertionError:
+                return s.lines[i][len("[wifi pin "):-1]
+
+    @staticmethod
+    def login(web, url, pin):
+        return web.open(url + "/login", data=urllib.parse.urlencode({"pin": pin}).encode(), timeout=10)
+
+    def picker(self, prepare=None, **kw):
+        """Home -> Wi-Fi transfer without a network: the list of the networks in IWLIST."""
+        def prep(s):
+            scan_file(s)
+            if prepare:
+                prepare(s)
+        s = self.session(env={"LECTIO_WIFI_PORT": "0", "LECTIO_WIFI_SCAN": "scan.txt"}, prepare=prep, **kw)
         s.press("ss" + "e")
+        self.assertIn("[wifi scan]", s.lines)
+        return s
+
+    def test_senza_rete_cerca_le_reti_e_scrive_un_modello(self):
+        """Senza .lectio/wifi.txt Lectio cerca le reti, le elenca per segnale e crea il file da riempire"""
+        s = self.picker()
         self.assertIn("ssid=\npassword=\n", s.read(".lectio/wifi.txt") or "")
         self.assertFalse(any(l == "[wifi on]" for l in s.lines), "Wi-Fi acceso senza una rete")
-        self.assert_golden(s.frame()[0], "wifi_senza_rete")
+        self.assert_golden(s.frame()[0], "wifi_scelta_rete")
         s.press("b")
         lines = s.read(".lectio/wifi.txt").splitlines()
         self.assertEqual(sum(l.startswith("ssid=") for l in lines), 1, "il modello si riscrive")
+        self.assertIn("wifi: 3 networks in range", s.read(".lectio/log.txt"))
+
+    def test_la_password_si_scrive_sul_kindle(self):
+        """Scelta la rete, la password scritta col tastierino va in wifi.txt e il Kindle si collega"""
+        s = self.picker()
+        s.press("e")                           # Casa, the strongest
+        keys = osk_keys("segreta123")
+        s.press(keys[:-1])
+        self.assert_golden(s.frame()[0], "wifi_tastiera")
+        start = s.mark()
+        s.send(keys[-1])                       # OK
+        s.wait_line(lambda l: l.startswith("[wifi http "), start=start)
+        text = s.read(".lectio/wifi.txt")
+        self.assertIn("\nssid=Casa\npassword=segreta123\n", text)
+        self.assertNotIn("segreta123", s.read(".lectio/log.txt"), "la password nel log")
+        self.assertIn("wifi: connecting to Casa", s.read(".lectio/log.txt"))
+
+    def test_una_password_corta_non_passa(self):
+        """Una password di meno di 8 caratteri resta sul tastierino con l'avviso"""
+        s = self.picker()
+        s.press("e")
+        s.press(osk_keys("abc"))
+        self.assertNotIn("[wifi on]", s.lines)
+        self.assertNotIn("password=abc", s.read(".lectio/wifi.txt"))
+        s.press("p")                           # page back: one character less
+        s.press("b")                           # Back: the list again
+        s.press("b")                           # and Home
+        self.assertIn("ssid=\npassword=\n", s.read(".lectio/wifi.txt"))
+
+    def test_la_password_salvata_si_ritrova(self):
+        """Tornando alla rete salvata il tastierino riparte dalla sua password, da correggere"""
+        s = self.session(env={"LECTIO_WIFI_PORT": "0", "LECTIO_WIFI_SCAN": "scan.txt",
+                              "LECTIO_WIFI_FAIL": "association"},
+                         prepare=lambda s: (scan_file(s), s.write(".lectio/wifi.txt", WIFI_TXT)))
+        s.press("ss" + "e")                    # Casa: wrong password, it says
+        self.assertIn("[wifi off]", s.lines)
+        s.press("e")                           # Networks
+        self.assertIn("[wifi scan]", s.lines)
+        s.press("e")                           # Casa again
+        s.press("p")                           # the saved password, one character less
+        start = s.mark()
+        s.send(osk_keys("4", row=1, col=0))
+        s.wait_line(lambda l: l == "[wifi on]", start=start)
+        self.assertIn("password=segreta124\n", s.read(".lectio/wifi.txt"))
+
+    def test_una_rete_aperta_si_salva_senza_password(self):
+        """Una rete aperta si sceglie e si salva senza password, anche con lettere accentate"""
+        s = self.picker()
+        start = s.mark()
+        s.send("ss" + "e")                     # Caffè Rossi
+        s.wait_line(lambda l: l.startswith("[wifi http "), start=start)
+        self.assertIn("\nssid=Caff\u00e8 Rossi\npassword=\n", s.read(".lectio/wifi.txt"))
+
+    def test_una_rete_aziendale_non_si_puo_usare(self):
+        """Una rete WEP o aziendale dice che non è supportata e torna all'elenco"""
+        s = self.picker()
+        s.press("s" + "e")                     # Ufficio (802.1x)
+        s.press("e")                           # closes the box
+        self.assertNotIn("[wifi on]", s.lines)
+        self.assertIn("ssid=\n", s.read(".lectio/wifi.txt"))
+
+    def test_una_rete_nascosta_si_scrive_a_mano(self):
+        """Altra rete: il nome e poi la password; senza password è una rete aperta"""
+        s = self.picker()
+        s.press("sss" + "e")                   # Other network...
+        s.press(osk_keys("bibl"))              # its name
+        start = s.mark()
+        s.send(osk_keys(""))                   # no password: OK at once
+        s.wait_line(lambda l: l.startswith("[wifi http "), start=start)
+        self.assertIn("\nssid=bibl\npassword=\n", s.read(".lectio/wifi.txt"))
+
+    def test_menu_cambia_rete_e_spegne_il_wifi(self):
+        """Dalla pagina pronta, Menu spegne il Wi-Fi e cerca un'altra rete"""
+        s, url = self.open_transfer()
+        start = s.mark()
+        s.send("m")
+        s.wait_line(lambda l: l == "[wifi off]", start=start)
+        s.wait_line(lambda l: l == "[wifi scan]", start=start)
+        s.wait_idle()
+        s.press("b")                           # Home, nothing changed
+        self.assertIn("ssid=Casa\n", s.read(".lectio/wifi.txt"))
 
     def test_rete_non_trovata(self):
         """Se la rete non risponde, la schermata lo dice e il Wi-Fi si spegne"""
@@ -818,7 +975,7 @@ class TrasferimentoWiFi(E2E):
     def test_un_libro_arriva_e_uno_se_ne_va(self):
         """Dalla pagina web un libro arriva nella Libreria e un altro si elimina con la sua copertina"""
         s, url = self.open_transfer()
-        page = urllib.request.urlopen(url + "/", timeout=10).read().decode()
+        page = self.web.open(url + "/", timeout=10).read().decode()
         self.assertIn("Il giardino.epub", page)
         epub = open(s.path(EPUB), "rb").read()  # a real EPUB, sent under another name
         boundary = "----e2e7MA4YWxkTrZu0gW"
@@ -827,14 +984,14 @@ class TrasferimentoWiFi(E2E):
                 ("\r\n--%s--\r\n" % boundary).encode())
         req = urllib.request.Request(url + "/upload", data=body,
                                      headers={"Content-Type": "multipart/form-data; boundary=" + boundary})
-        answer = urllib.request.urlopen(req, timeout=20)
+        answer = self.web.open(req, timeout=20)
         self.assertTrue(answer.url.endswith("/?added=1&skipped=0"), answer.url)
         self.assertEqual(open(s.path("books/Nuovo arrivo.epub"), "rb").read(), epub)
-        self.assert_golden(s.frame()[0], "wifi_libro_ricevuto", ignore=[WIFI_URL, WIFI_FREE_SPACE])
+        self.assert_golden(s.frame()[0], "wifi_libro_ricevuto", ignore=[WIFI_URL, WIFI_PIN, WIFI_FREE_SPACE])
         covers = len(os.listdir(s.path(".lectio/covers")))
         req = urllib.request.Request(url + "/delete", data=urllib.parse.urlencode(
             {"name": "Il giardino.epub"}).encode())
-        self.assertTrue(urllib.request.urlopen(req, timeout=10).url.endswith("/?deleted=1"))
+        self.assertTrue(self.web.open(req, timeout=10).url.endswith("/?deleted=1"))
         self.assertFalse(os.path.exists(s.path(EPUB)))
         self.assertLess(len(os.listdir(s.path(".lectio/covers"))), covers, "la copertina è rimasta")
         start = s.mark()
@@ -845,6 +1002,28 @@ class TrasferimentoWiFi(E2E):
         self.assertIn("books/Nuovo arrivo.epub", index)
         self.assertNotIn(EPUB, index)
         self.assertIn("wifi: off; 1 received, 1 deleted", s.read(".lectio/log.txt"))
+
+    def test_senza_pin_niente_libri(self):
+        """Senza il PIN la pagina lo chiede e non mostra i libri; cinque errori la bloccano fino a un PIN nuovo"""
+        s, url = self.open_transfer(login=False)
+        stranger = self.browser()
+        page = stranger.open(url + "/", timeout=10).read().decode()
+        self.assertIn("Type the PIN shown on the Kindle", page)
+        self.assertNotIn("Il giardino", page)
+        pin = self.pin(s)
+        wrong = "00000" if pin != "00000" else "11111"
+        for i in range(5):
+            answer = self.login(stranger, url, wrong)
+        self.assertIn("Too many wrong PINs", answer.read().decode())
+        self.assertIn("Press OK on the Kindle", self.login(stranger, url, pin).read().decode())
+        self.assert_golden(s.frame()[0], "wifi_troppi_pin", ignore=[WIFI_URL, WIFI_FREE_SPACE])
+        self.assertIn("wifi: wrong PIN typed (5 of 5); no more tries until a new PIN", s.read(".lectio/log.txt"))
+        start = s.mark()
+        s.send("e")                            # OK on the Kindle: a new PIN
+        new = self.pin(s, start)
+        page = self.login(stranger, url, new).read().decode()
+        self.assertIn("Il giardino", page)
+        self.assertIn("wifi: a browser typed the PIN", s.read(".lectio/log.txt"))
 
     def test_il_cavo_usb_spegne_il_wifi(self):
         """Collegando il cavo USB durante il trasferimento il Wi-Fi si spegne e arriva la schermata USB"""

@@ -44,7 +44,7 @@ See **[Credits](#credits)**.
 | 🌙 **Night mode** | White on black, tuned to stay readable on e-ink. |
 | 🛌 **Sleep screen** | The cover of the book you are reading, or the Kindle's own sleep pictures elsewhere. |
 | 🔌 **USB drive** | Plug into any computer and copy books on. |
-| 📶 **Wi-Fi transfer** | Open the address the Kindle shows in a browser on your phone or computer: send books, download them, delete them. Wi-Fi is on only on that screen. |
+| 📶 **Wi-Fi transfer** | Choose your network on the Kindle and type its password on the on-screen keyboard, then open the address it shows in a browser on your phone or computer and type the PIN on the Kindle's screen: send books (choose them or drop them on the page), download them, delete them. Wi-Fi is on only on that screen. |
 | 🎮 **Games** | Sudoku, Checkers, and Chess with its strength set by Elo. |
 | 🌍 **Languages** | English and Italian. |
 
@@ -142,7 +142,7 @@ Device facts and how they were verified are in [NOTES.md](NOTES.md).
 | **Losing the backup** | The full backup is the **only** way back to Amazon's software, and it belongs to your Kindle. Keep two copies, one outside your computer. |
 | **No Amazon features** | No store, Whispersync, Kindle-format (AZW/KFX) or DRM-protected books. DRM-free EPUB, MOBI, FB2, TXT and PDF work. |
 | **Deep sleep** | Off by default: resuming from suspend without Amazon's power daemon hung the Kindle 4. The sleep screen still shows; the battery lasts days rather than weeks. |
-| **Wi-Fi transfer** | The page has no password: while the screen is open, anyone on the same Wi-Fi network can add, download or delete books. Use it on your home network, and leave the screen when you are done (it also switches off after 10 minutes without use). The network password is kept in `.lectio/wifi.txt` on the drive. |
+| **Wi-Fi transfer** | The page asks for the 5-digit PIN shown on the Kindle (a new one each time; five wrong tries lock it until OK gives another). The page is plain HTTP, so on an open or shared network someone listening could still read the PIN and the books on their way. Use it on your home network, and leave the screen when you are done (it also switches off after 10 minutes without use). The network password is kept in plain text in `.lectio/wifi.txt` on the drive. |
 | **Warranty** | Jailbreaking and replacing the system software is outside what Amazon supports. |
 
 **You install Lectio at your own risk.** The software comes with no warranty (see [LICENSE](LICENSE)).

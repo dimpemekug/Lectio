@@ -277,21 +277,37 @@ static void multipart_rotti(void)
 
 static struct tmpdir dir;
 static char books[600];
-static int receiving, received, deleting;
+static int receiving, received, deleting, pin_ok, pin_wrong, pin_locked;
 static long long room = -1;
+static struct httpd srv;                       /* the server of exchange(), kept between requests */
+static int with_cookie;                        /* exchange() adds the cookie of the PIN */
 
 static void h_receiving(const char *name) { (void)name; receiving++; }
 static void h_received(const char *name, long long bytes) { (void)name; (void)bytes; received++; }
 static void h_deleting(const char *name) { (void)name; deleting++; }
 static long long h_free(const char *d) { (void)d; return room; }
+static void h_pin(int ev, int wrong)
+{
+	(void)wrong;
+	if (ev == HTTPD_PIN_OK) pin_ok++;
+	else if (ev == HTTPD_PIN_WRONG) pin_wrong++;
+	else pin_locked++;
+}
 
 static void setup(void)
 {
+	static const struct httpd_hooks hooks = { h_receiving, h_received, h_deleting, h_free, h_pin };
+
 	tmpdir_make(&dir, "httpd");
 	snprintf(books, sizeof books, "%s/books", dir.path);
 	mkdir(books, 0755);
-	receiving = received = deleting = 0;
+	receiving = received = deleting = pin_ok = pin_wrong = pin_locked = 0;
 	room = 1LL << 40;
+	httpd_open(&srv, 0, books, &hooks);        /* only for its settings */
+	httpd_close(&srv);
+	srv.io_ms = 2000;
+	httpd_new_pin(&srv, "40213");
+	with_cookie = 1;                           /* a browser that typed the PIN */
 }
 
 static void put(const char *name, const char *text)
@@ -316,20 +332,25 @@ static int exists(const char *name)
 }
 
 /* request sent by a child process ("the browser"), which stops after cut bytes
- * when cut > 0; the answer as text (malloc'd), what it read until the end */
-static char *exchange(const char *req, size_t len, size_t cut)
+ * when cut > 0; the answer as text (malloc'd), what it read until the end.
+ * With with_cookie, the cookie of the PIN goes in after the request line. */
+static char *exchange(const char *req0, size_t len, size_t cut)
 {
-	static const struct httpd_hooks hooks = { h_receiving, h_received, h_deleting, h_free };
-	struct httpd h;
 	int sv[2], st;
 	pid_t pid;
-	char *ans = malloc(1 << 20);
-	size_t n = 0;
+	char *ans = malloc(1 << 20), *req = malloc(len + 100);
+	const char *eol = memchr(req0, '\n', len);
+	size_t n = 0, at = eol ? (size_t)(eol - req0) + 1 : 0;
 	long r;
 
-	httpd_open(&h, 0, books, &hooks);          /* only for its settings */
-	httpd_close(&h);
-	h.io_ms = 2000;
+	memcpy(req, req0, len);
+	if (with_cookie && at) {
+		int c = snprintf(req + at, 100, "Cookie: theme=dark; lectio=%s; x=1\r\n", srv.token);
+		memcpy(req + at + c, req0 + at, len - at);
+		len += c;
+		if (cut)
+			cut += c;
+	}
 	socketpair(AF_UNIX, SOCK_STREAM, 0, sv);
 	if ((pid = fork()) == 0) {
 		size_t k = cut ? cut : len, off = 0;
@@ -355,9 +376,10 @@ static char *exchange(const char *req, size_t len, size_t cut)
 		_exit(0);
 	}
 	close(sv[1]);
-	httpd_serve(&h, sv[0]);
+	httpd_serve(&srv, sv[0]);
 	close(sv[0]);
 	waitpid(pid, &st, 0);
+	free(req);
 	n = 0;
 	{
 		FILE *f = fopen(tmpdir_file(&dir, "answer"), "r");
@@ -417,6 +439,22 @@ static void la_pagina_elenca_i_libri(void)
 	CHECK(strstr(a, "(2)</h2>"));
 	CHECK(strstr(a, "2 books received"));
 	CHECK(strstr(a, "Amore") < strstr(a, "Il giardino"));             /* by name */
+	free(a);
+	tmpdir_remove(&dir);
+}
+
+static void la_scelta_dei_file_e_un_area_grande(void)
+{
+	char *a;
+
+	setup();
+	a = get("/");
+	CHECK(strstr(a, "<input id=f type=file name=book multiple"));      /* the form still works without the script */
+	CHECK(strstr(a, "<label class=pick id=pick for=f>"));              /* the large area opens the same chooser */
+	CHECK(strstr(a, "Choose files<small>or drop them here</small></label>"));
+	CHECK(strstr(a, "k.ondrop="));
+	CHECK(strstr(a, "\"No file chosen\""));
+	CHECK(strstr(a, ".js #f{"));                                       /* hidden only once the script runs */
 	free(a);
 	tmpdir_remove(&dir);
 }
@@ -609,11 +647,140 @@ static void una_connessione_muta_non_blocca_le_altre(void)
 		got = httpd_poll(&h, 50);
 	CHECK_EQ_INT(got, 1);
 	CHECK(test_now_ms() - t0 < 1000);
-	CHECK(read(real, buf, sizeof buf) > 12 && !strncmp(buf, "HTTP/1.1 404", 12));
+	CHECK(read(real, buf, sizeof buf) > 12 && !strncmp(buf, "HTTP/1.1 303", 12));   /* the PIN first */
 	close(idle);
 	close(real);
 	httpd_close(&h);
 	tmpdir_remove(&dir);
+}
+
+static char *post_form(const char *path, const char *body)
+{
+	char req[1024];
+
+	snprintf(req, sizeof req, "POST %s HTTP/1.1\r\nContent-Type: application/x-www-form-urlencoded\r\n"
+	                          "Content-Length: %zu\r\n\r\n%s", path, strlen(body), body);
+	return exchange(req, strlen(req), 0);
+}
+
+static void il_cookie_si_legge_tra_gli_altri(void)
+{
+	struct http_req r;
+
+	CHECK(http_parse_head("GET / HTTP/1.1\r\nCookie: a=1; lectio=abc123;b=2\r\n\r\n", &r) == 0);
+	CHECK_EQ_STR(r.cookie, "abc123");
+	CHECK(http_parse_head("GET / HTTP/1.1\r\nCookie: notlectio=x; lectiox=y\r\n\r\n", &r) == 0);
+	CHECK_EQ_STR(r.cookie, "");
+	CHECK(http_parse_head("GET / HTTP/1.1\r\ncookie: lectio=z\r\n\r\n", &r) == 0);
+	CHECK_EQ_STR(r.cookie, "z");
+}
+
+static void senza_pin_si_vede_solo_la_richiesta_del_pin(void)
+{
+	static const char *files[][2] = { { "Intruso.epub", "x" } };
+	char req[4096], *a;
+	size_t n;
+
+	setup();
+	with_cookie = 0;
+	put("Il giardino.epub", "segreto");
+	a = get("/");
+	CHECK(!strncmp(a, "HTTP/1.1 200 OK\r\n", 17));
+	CHECK(strstr(a, "action=/login"));
+	CHECK(strstr(a, "Type the PIN shown on the Kindle"));
+	CHECK(!strstr(a, "Il giardino"));                    /* no list of books */
+	free(a);
+	n = upload_req(req, files, 1, NULL);
+	a = exchange(req, n, 0);
+	CHECK(strstr(a, "303 See Other") && strstr(a, "Location: /\r\n"));
+	CHECK(!exists("Intruso.epub"));
+	CHECK_EQ_INT(receiving, 0);
+	free(a);
+	a = post_form("/delete", "name=Il+giardino.epub");
+	CHECK(strstr(a, "Location: /\r\n"));
+	CHECK(exists("Il giardino.epub"));
+	CHECK_EQ_INT(deleting, 0);
+	free(a);
+	a = get("/b/Il%20giardino.epub");
+	CHECK(strstr(a, "Location: /\r\n"));
+	CHECK(!strstr(a, "segreto"));
+	free(a);
+	tmpdir_remove(&dir);
+}
+
+static void il_pin_giusto_apre_la_pagina(void)
+{
+	char *a, cookie[80];
+
+	setup();
+	with_cookie = 0;
+	a = post_form("/login", "pin=40213");
+	CHECK(strstr(a, "303 See Other") && strstr(a, "Location: /\r\n"));
+	snprintf(cookie, sizeof cookie, "Set-Cookie: lectio=%s; Path=/; HttpOnly; SameSite=Strict\r\n", srv.token);
+	CHECK(strstr(a, cookie));
+	CHECK_EQ_INT(pin_ok, 1);
+	free(a);
+	with_cookie = 1;                           /* the browser sends it back */
+	a = get("/");
+	CHECK(strstr(a, "Choose books"));
+	free(a);
+	tmpdir_remove(&dir);
+}
+
+static void troppi_pin_sbagliati_bloccano(void)
+{
+	char *a, old[40];
+	int i;
+
+	setup();
+	with_cookie = 0;
+	for (i = 1; i < HTTPD_PIN_TRIES; i++) {
+		a = post_form("/login", i == 2 ? "pin=4021" : "pin=00000");   /* a short one counts too */
+		CHECK(strstr(a, "Location: /?try=wrong\r\n"));
+		CHECK(!strstr(a, "Set-Cookie"));
+		free(a);
+	}
+	a = get("/?try=wrong");
+	CHECK(strstr(a, "Wrong PIN: 1 try left"));
+	free(a);
+	a = post_form("/login", "pin=11111");
+	CHECK(strstr(a, "Location: /?try=locked\r\n"));
+	free(a);
+	CHECK_EQ_INT(pin_wrong, HTTPD_PIN_TRIES - 1);
+	CHECK_EQ_INT(pin_locked, 1);
+	a = post_form("/login", "pin=40213");      /* even the right one, now */
+	CHECK(!strstr(a, "Set-Cookie"));
+	free(a);
+	a = get("/");
+	CHECK(strstr(a, "Press OK on the Kindle for a new PIN"));
+	free(a);
+	snprintf(old, sizeof old, "%s", srv.token);
+	httpd_new_pin(&srv, "77777");              /* OK on the Kindle */
+	CHECK(strcmp(old, srv.token));             /* those already in type it again */
+	a = post_form("/login", "pin=77777");
+	CHECK(strstr(a, "Set-Cookie: lectio="));
+	free(a);
+	tmpdir_remove(&dir);
+}
+
+static void il_pin_e_casuale(void)
+{
+	struct httpd h;
+	char first[8];
+	int i, j, differ = 0;
+
+	memset(&h, 0, sizeof h);
+	httpd_new_pin(&h, NULL);
+	snprintf(first, sizeof first, "%s", h.pin);
+	for (i = 0; i < 20; i++) {
+		CHECK(httpd_new_pin(&h, NULL) == 0);   /* from /dev/urandom */
+		CHECK_EQ_INT(strlen(h.pin), HTTPD_PIN_LEN);
+		CHECK_EQ_INT(strlen(h.token), 32);
+		for (j = 0; h.pin[j]; j++)
+			CHECK(h.pin[j] >= '0' && h.pin[j] <= '9');
+		differ |= strcmp(first, h.pin) != 0;
+	}
+	CHECK(differ);
 }
 
 int main(void)
@@ -630,6 +797,8 @@ int main(void)
 	RUN("Il multipart diviso in pezzi di ogni misura dà sempre le stesse parti", multipart_a_pezzi_di_ogni_misura);
 	RUN("Un multipart rotto si ferma con un errore", multipart_rotti);
 	RUN("La pagina elenca i libri della cartella, con i nomi protetti", la_pagina_elenca_i_libri);
+	RUN("Il pulsante per scegliere i file è un'area grande, che accetta anche i file trascinati",
+	    la_scelta_dei_file_e_un_area_grande);
 	RUN("Due libri si salvano, un .exe si salta, un nome uguale non sovrascrive",
 	    caricare_due_libri_e_un_file_estraneo);
 	RUN("Un caricamento interrotto non lascia file a metà", un_caricamento_interrotto_non_lascia_nulla);
@@ -640,5 +809,11 @@ int main(void)
 	RUN("Scaricare un libro dà il file intero col suo nome", scaricare_un_libro);
 	RUN("Le richieste sbagliate hanno sempre una risposta", richieste_sbagliate_hanno_risposta);
 	RUN("Una connessione aperta e muta non blocca le richieste", una_connessione_muta_non_blocca_le_altre);
+	RUN("Il cookie lectio= si legge tra gli altri", il_cookie_si_legge_tra_gli_altri);
+	RUN("Senza PIN si vede solo la richiesta del PIN: niente elenco, caricamenti, eliminazioni",
+	    senza_pin_si_vede_solo_la_richiesta_del_pin);
+	RUN("Il PIN giusto dà il cookie che apre la pagina", il_pin_giusto_apre_la_pagina);
+	RUN("Cinque PIN sbagliati bloccano finché il Kindle non ne dà uno nuovo", troppi_pin_sbagliati_bloccano);
+	RUN("Il PIN è di 5 cifre casuali e il cookie di 128 bit", il_pin_e_casuale);
 	return test_summary("httpd");
 }

@@ -76,8 +76,16 @@ the background and reads its progress from `/tmp/wifi/state` (`connecting`, `rea
 `failed STEP`); on leaving it runs `wifi.sh off`, which also unloads the driver. Each
 connection is logged in `.lectio/wifi-log.txt` (password never written); after a failed
 association the whole wpa_supplicant output is in `.lectio/wifi-debug.txt`. The web server
-(`src/httpd.c`) listens on port 80 only while the screen is open. A separate test
-(`wifi.sh test`, below) connects once and writes a report.
+(`src/httpd.c`) listens on port 80 only while the screen is open, and serves only the PIN
+page until a browser types the 5-digit PIN shown on the Kindle (from `/dev/urandom`; the
+browser then gets a 128-bit `lectio=` cookie, `HttpOnly`, `SameSite=Strict`). Five wrong PINs
+lock the page until OK on the Kindle makes a new PIN and cookie. Plain HTTP: the PIN keeps
+out the others on the network, not someone who can read its traffic. The network can be chosen
+on the Kindle (`src/wifipick.c`): `wifi.sh scan` loads the driver, lists the networks in
+range in `/tmp/wifi/scan` and switches off again (log: `.lectio/wifi-scan-log.txt`); the
+password is typed on the on-screen keyboard (`src/osk.c`) and saved in `.lectio/wifi.txt`,
+the same file a computer can edit. A separate test (`wifi.sh test`, below) connects once and
+writes a report.
 
 | Fact | Value | Status |
 |---|---|---|
@@ -89,6 +97,7 @@ association the whole wpa_supplicant output is in `.lectio/wifi-debug.txt`. The 
 | Address | busybox `udhcpc` with `/etc/udhcpc.sh` | VERIFIED: address in 3.5 s; whole test (on, DHCP, ping, off) 11.7 s |
 | Association time | 2.7 s in the first run; 25.8 s in the second, where the first try ended in DISCONNECTED and wpa_supplicant scanned again after ~7 s. With the chip's power save on (its state after loading), two tries at -70 dBm kept being disconnected while associating for 45 s; with `iwconfig wlan0 power off` before wpa_supplicant, associated in 2.1 s at -60 dBm. wifi.sh waits up to 60 s | VERIFIED (2026-12-02, four runs); whether power save alone was the cause is not proven (the signal also differed) |
 | Power save | `iwconfig wlan0 power off` works (status 0); Amazon's wifid has a "power save off" switch | VERIFIED |
+| Scan | Amazon's `iwlist wlan0 scan` (wireless_tools 29, `libiw.so.29`) answers on the first try with the chip up and no wpa_supplicant; names keep every byte (`\xHH` escapes, decoded by `wifi_parse_scan`). If it lists nothing, wifi.sh falls back to `wpa_cli scan_results` (non-ASCII bytes of a name become `_` there) | VERIFIED (2026-12-02): whole scan, driver load to driver unloaded, 2.8 s; that iwlist rather than the fallback answered is inferred from the time (the fallback takes over 7 s); the next scan logs which one |
 | Link | ping to the gateway 8–11 ms, no loss; the firmware is asked for by absolute path (`/opt/ar6k/...`) | VERIFIED |
 | Stock unload | Amazon reboots the Kindle if `modprobe` or `modprobe -r` of the driver takes over 120 s (`reboot_on_hang` in `/etc/init.d/wifi`): loading and unloading can hang | DOC |
 
@@ -137,5 +146,7 @@ off again at the end, also after a failure. The password is never written to the
 - 2026-12-01: slow refreshes traced to the hardware DVFS of the core (CPU at 160 MHz during refreshes); rc.local now turns it off, and a page turn costs ~20 ms of Lectio's time instead of ~125.
 - 2026-12-01: these notes rewritten around the Kindle 4 NT, the only unit Lectio runs on; the Kindle 5th gen facts are marked MINIOS.
 - 2026-12-02: Wi-Fi test added (`WIFI_TEST`): Amazon's AR6003 driver, firmware and wpa_supplicant in the system image, loaded only for the test. First run on the Kindle 4 NT: `RESULT: OK` (connected, DHCP address, gateway answers, driver unloaded). `tail` and `rmdir` were missing from the system, so the ping and kernel lines were empty; added.
+- 2026-12-02: network chosen on the Kindle: scan in 2.8 s, the saved network chosen from the list, password kept, connected in 2.5 s.
 - 2026-12-02: Wi-Fi transfer on the Kindle: two connections failed at association (repeated disconnects while associating, -70 dBm); with power save off and 60 s, connected in 3.6 s (DHCP included), a book deleted and a PDF uploaded from a browser; library index updated.
+- 2026-12-02: PIN on the Kindle 4 NT: shown on the transfer screen, typed in a phone browser, the book list opened.
 - 2026-12-02: second Wi-Fi run, full log: `RESULT: OK`, connected after one failed association (25.8 s), gateway ping 9.5 ms average, driver unloaded in 0.5 s.
