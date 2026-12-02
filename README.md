@@ -74,10 +74,21 @@ folder, so you can see it and back it up from your computer.
     <td align="center"><img src="docs/screenshots/usb.png" width="200" alt="USB drive"><br><sub>USB drive</sub></td>
     <td align="center"><img src="docs/screenshots/sleep.png" width="200" alt="Sleep screen"><br><sub>Sleep screen</sub></td>
   </tr>
+  <tr>
+    <td align="center"><img src="docs/screenshots/wifi-networks.png" width="200" alt="Wi-Fi networks in range"><br><sub>Wi-Fi, choose a network</sub></td>
+    <td align="center"><img src="docs/screenshots/wifi-keyboard.png" width="200" alt="Password on the on-screen keyboard"><br><sub>Wi-Fi, the password</sub></td>
+    <td align="center"><img src="docs/screenshots/wifi-pin.png" width="200" alt="Wi-Fi transfer with the address and the PIN"><br><sub>Wi-Fi transfer, address and PIN</sub></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/screenshots/wifi-page-pin.png" width="200" alt="The web page asks for the PIN"><br><sub>In the browser: the PIN</sub></td>
+    <td align="center"><img src="docs/screenshots/wifi-page.png" width="200" alt="The web page to send books"><br><sub>In the browser: send books</sub></td>
+    <td></td>
+  </tr>
 </table>
 
-<sub>Made with the PC build (`make host`), which draws exactly what the Kindle draws. The books are
-public-domain editions from [Standard Ebooks](https://standardebooks.org).</sub>
+<sub>Made with the PC build, which draws exactly what the Kindle draws: `scripts/screenshots.py`
+makes them all again (the browser pictures with `--serve`). The books are public-domain editions
+from [Standard Ebooks](https://standardebooks.org); the Wi-Fi networks and the address are made up.</sub>
 
 ---
 

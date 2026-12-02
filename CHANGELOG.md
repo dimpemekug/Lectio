@@ -20,6 +20,10 @@ as written.
   book that arrives or goes. Wi-Fi is on only on this screen: it goes off with Back, the
   power key, the USB cable or after 10 minutes without use. The library is updated on leaving.
   On the Kindle 4 NT it connects in about 4 s.
+- **Screenshots** made again with `scripts/screenshots.py` (the e2e build, the same Standard
+  Ebooks books): Home and the book menu had changed; new pictures of the network list, the
+  password keyboard, the transfer screen with its PIN and the web page. `LECTIO_WIFI_IP` sets
+  the address the PC's pretend Wi-Fi shows.
 - **Wi-Fi test**: Amazon's Wi-Fi driver, firmware and wpa_supplicant are now in the system
   image, but stay off. An empty `lectio-flash/WIFI_TEST` and the network in
   `.lectio/wifi.txt` start one connection test in the background; the report is
