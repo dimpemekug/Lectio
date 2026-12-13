@@ -18,6 +18,7 @@
 #include <sys/stat.h>
 #include <sys/statvfs.h>
 #include "httpd.h"
+#include "clock.h"
 #include "book.h"
 
 #ifndef MSG_NOSIGNAL                           /* macOS: SO_NOSIGPIPE on the socket instead */
@@ -741,7 +742,15 @@ static void page(struct httpd *h, struct out *o, const char *query)
 		out_s(o, " &middot; ");
 	}
 	out_html(o, tr("Press Back on the Kindle to switch Wi-Fi off."));
-	out_s(o, "</p><script>(function(){var f=document.getElementById('up'),b=document.getElementById('go'),"
+	out_s(o, "</p><script>"
+	         /* the Kindle has no clock of its own: this device's time and time zone (clock.h) */
+	         "(function(){try{var d=new Date(),y=d.getFullYear(),z='',x=new XMLHttpRequest();"
+	         "try{z=Intl.DateTimeFormat().resolvedOptions().timeZone||''}catch(e){}"
+	         "x.open('POST','/time');x.setRequestHeader('Content-Type','application/x-www-form-urlencoded');"
+	         "x.send('t='+Math.floor(d.getTime()/1000)+'&jan='+new Date(y,0,1).getTimezoneOffset()+"
+	         "'&jul='+new Date(y,6,1).getTimezoneOffset()+'&now='+d.getTimezoneOffset()+'&tz='+encodeURIComponent(z))"
+	         "}catch(e){}})();"
+	         "(function(){var f=document.getElementById('up'),b=document.getElementById('go'),"
 	         "s=document.getElementById('st'),i=document.getElementById('f'),k=document.getElementById('pick'),"
 	         "m=document.getElementById('names');if(!window.FormData||!window.XMLHttpRequest)return;"
 	         "f.className+=' js';"
@@ -1031,6 +1040,31 @@ static void do_delete(struct httpd *h, int fd, struct out *o, const struct http_
 	reply_redirect(o, "/?deleted=1");
 }
 
+/* The page's script sends the time and time zone of the device that opened
+ * it (t: seconds; jan, jul, now: getTimezoneOffset(); tz: the zone's name). */
+static void do_time(struct httpd *h, int fd, struct out *o, const struct http_req *r,
+                    const char *early, size_t nearly)
+{
+	char body[512], v[64], zone[64] = "", tz[64];
+	long long t = 0;
+	int jan = 0, jul = 0, now = 0, ok;
+
+	if (read_form(h, fd, o, r, early, nearly, body, sizeof body))
+		return;
+	ok = http_form_value(body, "t", v, sizeof v) && sscanf(v, "%lld", &t) == 1 && clock_valid(t);
+	ok = ok && http_form_value(body, "jan", v, sizeof v) && sscanf(v, "%d", &jan) == 1;
+	ok = ok && http_form_value(body, "jul", v, sizeof v) && sscanf(v, "%d", &jul) == 1;
+	ok = ok && http_form_value(body, "now", v, sizeof v) && sscanf(v, "%d", &now) == 1;
+	http_form_value(body, "tz", zone, sizeof zone);
+	if (!ok || tz_posix(zone, jan, jul, now, tz, sizeof tz)) {
+		reply_error(o, "400 Bad Request", "bad time");
+		return;
+	}
+	if (h->hooks.clock)
+		h->hooks.clock(t, tz);
+	out_s(o, "HTTP/1.1 204 No Content\r\nConnection: close\r\n\r\n");
+}
+
 static void do_download(struct httpd *h, struct out *o, const char *enc)
 {
 	char name[512], path[600], buf[16384], quoted[800];
@@ -1113,6 +1147,8 @@ void httpd_serve(struct httpd *h, int fd)
 		do_upload(h, fd, o, &r, end, n);
 	else if (!strcmp(r.method, "POST") && !strcmp(r.path, "/delete"))
 		do_delete(h, fd, o, &r, end, n);
+	else if (!strcmp(r.method, "POST") && !strcmp(r.path, "/time"))
+		do_time(h, fd, o, &r, end, n);
 	else if (strcmp(r.method, "GET") && strcmp(r.method, "POST"))
 		reply_error(o, "405 Method Not Allowed", "GET or POST");
 	else

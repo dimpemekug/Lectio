@@ -77,6 +77,9 @@ struct httpd_hooks {
 	void (*deleting)(const char *name);        /* a book is about to be deleted */
 	long long (*free_bytes)(const char *dir);  /* NULL: statvfs */
 	void (*pin)(int event, int wrong);         /* a browser typed the PIN: right, wrong, too often */
+	/* the page sent its device's time (seconds since 1970, UTC) and time
+	 * zone (a POSIX TZ string, clock.h); NULL: ignored */
+	void (*clock)(long long t, const char *tz);
 };
 struct httpd {
 	int lfd, port;

@@ -277,7 +277,9 @@ static void multipart_rotti(void)
 
 static struct tmpdir dir;
 static char books[600];
-static int receiving, received, deleting, pin_ok, pin_wrong, pin_locked;
+static int receiving, received, deleting, pin_ok, pin_wrong, pin_locked, clocks;
+static long long clock_t_got;
+static char clock_tz_got[64];
 static long long room = -1;
 static struct httpd srv;                       /* the server of exchange(), kept between requests */
 static int with_cookie;                        /* exchange() adds the cookie of the PIN */
@@ -294,14 +296,22 @@ static void h_pin(int ev, int wrong)
 	else pin_locked++;
 }
 
+static void h_clock(long long t, const char *tz)
+{
+	clocks++;
+	clock_t_got = t;
+	snprintf(clock_tz_got, sizeof clock_tz_got, "%s", tz);
+}
+
 static void setup(void)
 {
-	static const struct httpd_hooks hooks = { h_receiving, h_received, h_deleting, h_free, h_pin };
+	static const struct httpd_hooks hooks = { h_receiving, h_received, h_deleting, h_free, h_pin, h_clock };
 
 	tmpdir_make(&dir, "httpd");
 	snprintf(books, sizeof books, "%s/books", dir.path);
 	mkdir(books, 0755);
-	receiving = received = deleting = pin_ok = pin_wrong = pin_locked = 0;
+	receiving = received = deleting = pin_ok = pin_wrong = pin_locked = clocks = 0;
+	clock_t_got = 0, clock_tz_got[0] = 0;
 	room = 1LL << 40;
 	httpd_open(&srv, 0, books, &hooks);        /* only for its settings */
 	httpd_close(&srv);
@@ -705,6 +715,34 @@ static void senza_pin_si_vede_solo_la_richiesta_del_pin(void)
 	CHECK(strstr(a, "Location: /\r\n"));
 	CHECK(!strstr(a, "segreto"));
 	free(a);
+	a = post_form("/time", "t=1765640000&jan=-60&jul=-120&now=-60&tz=Europe%2FRome");
+	CHECK(strstr(a, "Location: /\r\n"));
+	CHECK_EQ_INT(clocks, 0);                              /* nobody changes the clock without the PIN */
+	free(a);
+	tmpdir_remove(&dir);
+}
+
+static void la_pagina_regola_l_orologio(void)
+{
+	char *a;
+
+	setup();
+	a = get("/");
+	CHECK(strstr(a, "x.open('POST','/time')"));          /* the page's script sends it */
+	free(a);
+	a = post_form("/time", "t=1765640000&jan=-60&jul=-120&now=-60&tz=Europe%2FRome");
+	CHECK(strstr(a, "204 No Content"));
+	CHECK_EQ_INT(clocks, 1);
+	CHECK(clock_t_got == 1765640000);
+	CHECK_EQ_STR(clock_tz_got, "STD-1DST-2,M3.5.0/2,M10.5.0/3");
+	free(a);
+	a = post_form("/time", "t=1205143&jan=-60&jul=-120&now=-60&tz=Europe%2FRome");   /* a device stuck in 1970 */
+	CHECK(strstr(a, "400 Bad Request"));
+	free(a);
+	a = post_form("/time", "t=1765640000&jan=-60");       /* half the figures */
+	CHECK(strstr(a, "400 Bad Request"));
+	free(a);
+	CHECK_EQ_INT(clocks, 1);
 	tmpdir_remove(&dir);
 }
 
@@ -813,6 +851,7 @@ int main(void)
 	RUN("Senza PIN si vede solo la richiesta del PIN: niente elenco, caricamenti, eliminazioni",
 	    senza_pin_si_vede_solo_la_richiesta_del_pin);
 	RUN("Il PIN giusto dà il cookie che apre la pagina", il_pin_giusto_apre_la_pagina);
+	RUN("La pagina manda ora e fuso del telefono; un'ora del 1970 o incompleta è rifiutata", la_pagina_regola_l_orologio);
 	RUN("Cinque PIN sbagliati bloccano finché il Kindle non ne dà uno nuovo", troppi_pin_sbagliati_bloccano);
 	RUN("Il PIN è di 5 cifre casuali e il cookie di 128 bit", il_pin_e_casuale);
 	return test_summary("httpd");

@@ -90,6 +90,36 @@ static void spegnere_subito(void)
 	tmpdir_remove(&t);
 }
 
+static const char *file_now(const struct tmpdir *t, const char *name)
+{
+	static char buf[32];
+
+	if (tmpdir_read(t, name, buf, sizeof buf) < 0)
+		return "";
+	buf[strcspn(buf, "\n")] = 0;
+	return buf;
+}
+
+static void dopo_il_risveglio_si_riallinea(void)
+{
+	struct tmpdir t;
+	struct cpuboost b;
+
+	if (fake_cpufreq(&t))
+		return;
+	cpuboost_init(&b, t.path);
+	cpuboost_key(&b, 1000);                                 /* a key just before the screensaver */
+	tmpdir_write(&t, "scaling_governor", "performance\n");  /* changed behind our back */
+	cpuboost_resync(&b);
+	CHECK(!b.on);
+	CHECK_EQ_STR(file_now(&t, "scaling_min_freq"), "160000");
+	CHECK_EQ_STR(file_now(&t, "scaling_max_freq"), "800000");  /* back to its own maximum */
+	CHECK_EQ_STR(file_now(&t, "scaling_governor"), "ondemand");
+	CHECK(cpuboost_key(&b, 2000) == 1);                     /* and the boost works again */
+	CHECK_EQ_STR(min_now(&t), "800000");
+	tmpdir_remove(&t);
+}
+
 static void senza_cpufreq_non_fa_nulla(void)
 {
 	struct tmpdir t;
@@ -99,6 +129,7 @@ static void senza_cpufreq_non_fa_nulla(void)
 	CHECK(cpuboost_init(&b, "/no/such/cpufreq") == -1);
 	CHECK(cpuboost_key(&b, 1000) == 0);
 	CHECK(cpuboost_idle(&b, 9000, 1000) == 0);
+	cpuboost_resync(&b);                                    /* nothing to write to */
 	if (tmpdir_make(&t, "cpuboost"))
 		return;
 	tmpdir_write(&t, "scaling_min_freq", "800000\n");       /* one clock only: nothing to gain */
@@ -115,6 +146,7 @@ int main(void)
 	RUN("Un tasto porta la CPU al massimo, una volta sola", un_tasto_porta_la_cpu_al_massimo);
 	RUN("Dopo una pausa senza tasti il minimo torna quello di prima", dopo_la_pausa_torna_il_minimo);
 	RUN("Prima della sospensione il minimo torna subito", spegnere_subito);
+	RUN("Dopo il risveglio frequenze e governatore tornano quelli di partenza", dopo_il_risveglio_si_riallinea);
 	RUN("Senza cpufreq, o con una sola frequenza, non si tocca nulla", senza_cpufreq_non_fa_nulla);
 	return test_summary("cpuboost_test");
 }

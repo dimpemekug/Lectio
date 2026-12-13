@@ -345,6 +345,11 @@ int lang_entry(const char *code, int i, const char **en, const char **tr_out)
 	return 0;
 }
 
+int lang_italian(void)
+{
+	return table == it;
+}
+
 void lang_init(void)
 {
 	char code[16] = "";

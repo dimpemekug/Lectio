@@ -167,10 +167,15 @@ static void on_deleting(const char *name)
 	draw_ready(0);
 }
 
+static void on_clock(long long t, const char *tz)
+{
+	clock_set(t, tz);
+}
+
 /* the page is up until a key, the cable or WIFI_IDLE_MS without use */
 static int serve(const char *ip)
 {
-	static const struct httpd_hooks hooks = { on_receiving, on_received, on_deleting, NULL, on_pin };
+	static const struct httpd_hooks hooks = { on_receiving, on_received, on_deleting, NULL, on_pin, on_clock };
 	struct httpd *h = &srv;
 	int port = WIFI_PORT, scr = -1;                 /* -1: still serving */
 	long used = now_ms();

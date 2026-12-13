@@ -13,6 +13,11 @@ enum face { FACE_BOOK, FACE_SERIF, FACE_SANS, FACES };
 enum align { ALIGN_BOOK, ALIGN_JUSTIFY, ALIGN_LEFT, ALIGNS };
 enum lib_view { VIEW_LIST, VIEW_COVERS, VIEWS };
 enum lr_keys { LR_CHAPTER, LR_PAGE, LR_MODES };
+/* behind the sleep screen: the CPU idles, or suspend to RAM ("mem"). The
+ * lighter "standby" (2) was tried and removed: the watchdog keeps counting
+ * in it and resets the Kindle after ~2 min (NOTES.md, Suspend); a saved 2
+ * reads as off. */
+enum sleep_mode { SLEEP_OFF, SLEEP_MEM, SLEEP_MODES };
 
 struct settings {
 	int font, margin, spacing, refresh;        /* indexes into the tables below */
@@ -26,7 +31,7 @@ struct settings {
 	int lr_keys;                               /* 5-way left/right in a book: enum lr_keys */
 	int night;                                 /* white text on black */
 	int time_left;                             /* minutes left in the status bar */
-	int deep_sleep;                            /* suspend to RAM behind the sleep screen */
+	int deep_sleep;                            /* enum sleep_mode */
 };
 
 #define SET_DEFAULTS { SET_FONT_DEFAULT, 1, 0, SET_REFRESH_DEFAULT, 1, SORT_RECENT, SAVER_COVER, \

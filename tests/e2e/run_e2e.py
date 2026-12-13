@@ -491,6 +491,19 @@ class Lettura(E2E):
         self.assertTrue(rec[0].startswith("0|"), rec)
         self.assert_golden(s.frame()[0], "lettore_segnalibro")
 
+    def test_segnalibro_nei_ritagli_in_italiano(self):
+        """In italiano un segnalibro va anche in I miei ritagli.txt, dopo i ritagli che c'erano"""
+        old = "\ufeffVecchio libro (Autore)\r\n- Segnalibro Pos. 12  | Aggiunto il domenica 3 luglio 16 11:16:42\r\n\r\n\r\n==========\r\n"
+        s = self.session(lang="it", prepare=lambda s: (os.makedirs(s.path("documents"), exist_ok=True),
+                                                        s.write("documents/I miei ritagli.txt", old)))
+        self.open_epub(s)
+        s.press("nn")
+        s.press("m" + "ss" + "e")              # Add bookmark
+        clip = open(s.path("documents/I miei ritagli.txt"), "rb").read().decode("utf-8")
+        self.assertTrue(clip.startswith(old), clip)
+        new = clip[len(old):]
+        self.assertRegex(new, r"^[^\r\n]+\r\n- Il tuo segnalibro al \d+% \| Aggiunto il [^\r\n]+\r\n\r\n\r\n==========\r\n$")
+
     def test_modalita_notte(self):
         """La modalità notte mostra la pagina bianca su nero e resta nelle impostazioni"""
         s = self.session()
@@ -613,9 +626,20 @@ class Note(E2E):
         self.assertEqual(len(rec), 1, rec)
         self.assertTrue(rec[0].endswith("|parola racconto strada lettura inchiostro parola"), rec)
         clip = open(s.path("documents/My Clippings.txt"), "rb").read().decode("utf-8")
-        self.assertTrue(clip.startswith("Con le note (Lia Neri)\r\n- Your Highlight at 0% | Added on "), clip)
+        self.assertTrue(clip.startswith("\ufeffCon le note (Lia Neri)\r\n- Your Highlight at 0% | Added on "), clip)
         self.assertTrue(clip.endswith("\r\n\r\nparola racconto strada lettura inchiostro parola\r\n==========\r\n"))
         self.assert_golden(s.frame()[0], "pagina_evidenziata")
+
+    def test_evidenziare_in_italiano(self):
+        """In italiano il passaggio finisce in I miei ritagli.txt, scritto come dal Kindle italiano"""
+        s = self.session(prepare=with_notes, lang="it")
+        s.press("ee")
+        s.press("m" + "s" * MENU_HIGHLIGHT + "e")
+        s.press("e" + "e")                     # one word: "Capitolo"
+        clip = open(s.path("documents/I miei ritagli.txt"), "rb").read().decode("utf-8")
+        self.assertTrue(clip.startswith("\ufeffCon le note (Lia Neri)\r\n- La tua evidenziazione al 0% | Aggiunto il "), clip)
+        self.assertRegex(clip, r"Aggiunto il (lunedì|martedì|mercoledì|giovedì|venerdì|sabato|domenica) \d+ [a-z]+ \d\d ")
+        self.assertFalse(os.path.exists(s.path("documents/My Clippings.txt")))
 
     def test_evidenziazione_dopo_un_cambio_di_carattere(self):
         """Cambiando la dimensione del carattere il passaggio resta evidenziato"""
@@ -723,6 +747,27 @@ class Sistema(E2E):
         self.assertEqual(s.record(".lectio/pos", EPUB)[:2], ["0", "2"])
         saved = [f for f in os.listdir(s.path(".lectio/covers")) if f.endswith("-600x800-full.pgm")]
         self.assertEqual(len(saved), 1, "la copertina a schermo intero non è stata salvata")
+
+    def test_sospensione_profonda_scelta_dalle_impostazioni(self):
+        """Sospensione profonda dalle Impostazioni: lo screensaver scrive mem, e il log racconta il risveglio"""
+        s = self.session(prepare=lambda s: s.write(".suspend", ""))   # the PC's /sys/power/state
+        s.press("m")                           # Settings
+        s.press("s" * 14 + "e")                # Deep sleep: on
+        self.assertIn("deep_sleep 1", s.read(".lectio/settings"))
+        start = s.mark()
+        s.wait_line(lambda l: l == "[refresh full]", start=start, timeout=SAVER_IDLE_S + 10)
+        s.press("w")                           # wakes it, and is swallowed
+        self.assertEqual(s.read(".suspend"), "mem")
+        log = s.read(".lectio/log.txt")
+        self.assertIn("suspend: mem, cpu", log)
+        self.assertIn("suspend: resumed after", log)
+        self.assertIsNone(s.read(".lectio/suspend-pending"), "il segno di sospensione è rimasto")
+
+    def test_sospensione_mai_tornata_nel_log(self):
+        """Un segno di sospensione rimasto dall'avvio precedente finisce nel log e poi sparisce"""
+        s = self.session(prepare=lambda s: s.write(".lectio/suspend-pending", "mem 1000\n"))
+        self.assertIn("suspend: the mem suspend at 1000 never resumed", s.read(".lectio/log.txt"))
+        self.assertIsNone(s.read(".lectio/suspend-pending"))
 
     def test_memoria_nel_log(self):
         """Il log riporta la memoria all'avvio, aprendo e chiudendo un libro"""
@@ -1002,6 +1047,18 @@ class TrasferimentoWiFi(E2E):
         self.assertIn("books/Nuovo arrivo.epub", index)
         self.assertNotIn(EPUB, index)
         self.assertIn("wifi: off; 1 received, 1 deleted", s.read(".lectio/log.txt"))
+
+    def test_la_pagina_regola_l_orologio(self):
+        """La pagina manda ora e fuso del telefono: il Kindle li tiene sul disco e il log lo dice"""
+        s, url = self.open_transfer()
+        page = self.web.open(url + "/", timeout=10).read().decode()
+        self.assertIn("x.open('POST','/time')", page)
+        req = urllib.request.Request(url + "/time", data=urllib.parse.urlencode(
+            {"t": "1765640000", "jan": "-60", "jul": "-120", "now": "-60", "tz": "Europe/Rome"}).encode())
+        self.assertEqual(self.web.open(req, timeout=10).status, 204)
+        self.assertEqual(s.read(".lectio/timezone"), "STD-1DST-2,M3.5.0/2,M10.5.0/3\n")
+        self.assertEqual(s.read(".lectio/clock"), "1765640000\n")
+        self.assertIn("clock: set by a browser to 1765640000", s.read(".lectio/log.txt"))
 
     def test_senza_pin_niente_libri(self):
         """Senza il PIN la pagina lo chiede e non mostra i libri; cinque errori la bloccano fino a un PIN nuovo"""

@@ -19,16 +19,21 @@ static int read_word(const char *dir, const char *name, char *out, int n)
 	return out[0] ? 0 : -1;
 }
 
-static void set_min(struct cpuboost *b, const char *value)
+static void set_word(struct cpuboost *b, const char *name, const char *value)
 {
 	char path[256];
 	FILE *f;
 
-	snprintf(path, sizeof path, "%s/scaling_min_freq", b->dir);
+	snprintf(path, sizeof path, "%s/%s", b->dir, name);
 	if ((f = fopen(path, "w"))) {
 		fputs(value, f);
 		fclose(f);
 	}
+}
+
+static void set_min(struct cpuboost *b, const char *value)
+{
+	set_word(b, "scaling_min_freq", value);
 }
 
 int cpuboost_init(struct cpuboost *b, const char *dir)
@@ -71,4 +76,15 @@ void cpuboost_off(struct cpuboost *b)
 		return;
 	set_min(b, b->min);
 	b->on = 0;
+}
+
+void cpuboost_resync(struct cpuboost *b)
+{
+	if (!b->dir[0])
+		return;
+	cpuboost_off(b);
+	if (b->governor[0])
+		set_word(b, "scaling_governor", b->governor);
+	set_word(b, "scaling_max_freq", b->min);   /* the driver sets the minimum for real */
+	set_word(b, "scaling_max_freq", b->max);
 }

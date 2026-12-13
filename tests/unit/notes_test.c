@@ -1,6 +1,7 @@
 /* Notes, links and highlights (src/notes.c). */
 #include <stdio.h>
 #include <string.h>
+#include <time.h>
 #include "../../src/notes.h"
 #include "../support/check.h"
 
@@ -116,16 +117,56 @@ static void ritaglio_come_il_kindle(void)
 {
 	char out[512];
 
-	clip_format("Il giardino", "Anna Verdi", 34, "Sunday, 29 November 2026 10:21:33", "Una frase.", out, sizeof out);
+	clip_format(CLIP_HIGHLIGHT, "Il giardino", "Anna Verdi", 34, "Sunday, 29 November 2026 10:21:33", "Una frase.", 0, out, sizeof out);
 	CHECK_EQ_STR(out, "Il giardino (Anna Verdi)\r\n- Your Highlight at 34% | Added on Sunday, 29 November 2026 "
 	                  "10:21:33\r\n\r\nUna frase.\r\n==========\r\n");
-	clip_format("Senza autore", "", 0, "D", "T", out, sizeof out);
+	clip_format(CLIP_HIGHLIGHT, "Senza autore", "", 0, "D", "T", 0, out, sizeof out);
 	CHECK(!strncmp(out, "Senza autore\r\n- Your Highlight", 30));
+}
+
+static void ritaglio_come_il_kindle_italiano(void)
+{
+	char out[512];
+
+	clip_format(CLIP_HIGHLIGHT, "Il giardino", "Anna Verdi", 34, "domenica 29 novembre 26 10:21:33", "Una frase.", 1, out, sizeof out);
+	CHECK_EQ_STR(out, "Il giardino (Anna Verdi)\r\n- La tua evidenziazione al 34% | Aggiunto il domenica 29 novembre 26 "
+	                  "10:21:33\r\n\r\nUna frase.\r\n==========\r\n");
+	CHECK_EQ_STR(clip_file(1), "I miei ritagli.txt");
+	CHECK_EQ_STR(clip_file(0), "My Clippings.txt");
+}
+
+static void segnalibro_come_il_kindle(void)
+{
+	char out[512];
+
+	clip_format(CLIP_BOOKMARK, "Il giardino", "Anna Verdi", 34, "domenica 29 novembre 26 10:21:33", NULL, 1,
+	            out, sizeof out);
+	CHECK_EQ_STR(out, "Il giardino (Anna Verdi)\r\n- Il tuo segnalibro al 34% | Aggiunto il domenica 29 novembre 26 "
+	                  "10:21:33\r\n\r\n\r\n==========\r\n");          /* no text, as the Kindle's */
+	clip_format(CLIP_BOOKMARK, "Il giardino", "", 5, "D", "ignorato", 0, out, sizeof out);
+	CHECK_EQ_STR(out, "Il giardino\r\n- Your Bookmark at 5% | Added on D\r\n\r\n\r\n==========\r\n");
+}
+
+static void data_del_ritaglio(void)
+{
+	struct tm t = { .tm_sec = 42, .tm_min = 16, .tm_hour = 11, .tm_mday = 3, .tm_mon = 6, .tm_year = 116, .tm_wday = 0 };
+	char out[64];
+
+	clip_date(&t, 1, out, sizeof out);
+	CHECK_EQ_STR(out, "domenica 3 luglio 16 11:16:42");            /* as in the Kindle's own file */
+	clip_date(&t, 0, out, sizeof out);
+	CHECK_EQ_STR(out, "Sunday, 03 July 2016 11:16:42");
+	t.tm_wday = 3, t.tm_mon = 10, t.tm_mday = 30, t.tm_year = 126;
+	clip_date(&t, 1, out, sizeof out);
+	CHECK_EQ_STR(out, "mercoledì 30 novembre 26 11:16:42");
 }
 
 int main(void)
 {
 	puts("notes_test");
+	RUN("In italiano il ritaglio va in I miei ritagli.txt con le parole del Kindle italiano", ritaglio_come_il_kindle_italiano);
+	RUN("Un segnalibro va nei ritagli senza testo, come sul Kindle", segnalibro_come_il_kindle);
+	RUN("La data del ritaglio è scritta come la scrive il Kindle, in inglese o in italiano", data_del_ritaglio);
 	RUN("I link si scelgono in ordine di lettura, anche se un po' fuori riga", ordine_di_lettura);
 	RUN("Indietro ripercorre i link seguiti, dall'ultimo", la_strada_del_ritorno);
 	RUN("Una strada troppo lunga dimentica i passi più vecchi", strada_troppo_lunga);

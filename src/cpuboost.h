@@ -30,4 +30,12 @@ int cpuboost_idle(struct cpuboost *b, long now, long idle_ms);
 /* The minimum back to its own value at once (before suspend or exit). */
 void cpuboost_off(struct cpuboost *b);
 
+/* After a suspend: the i.MX50 kernel (arch/arm/mach-mx5/pm.c) drops the
+ * clock to 160 MHz on suspend but tells cpufreq it went to 800, and does
+ * not put the old clock back on resume. cpufreq then believes it runs at
+ * the maximum, so neither ondemand nor a raised minimum ask for more.
+ * Lowering the maximum to the minimum and back makes the driver set a real
+ * clock again; the governor is written back too. The boost is left off. */
+void cpuboost_resync(struct cpuboost *b);
+
 #endif

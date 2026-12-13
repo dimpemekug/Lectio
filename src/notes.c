@@ -2,6 +2,8 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
+#include "../config.h"
 #include "notes.h"
 
 /* ---- reading order --------------------------------------------------------- */
@@ -151,13 +153,44 @@ int hl_format(const struct highlight *h, int n, char *out, size_t size)
 
 /* ---- My Clippings.txt -------------------------------------------------------- */
 
-void clip_format(const char *title, const char *author, int percent, const char *date, const char *text,
-                 char *out, size_t size)
+void clip_format(enum clip_kind kind, const char *title, const char *author, int percent, const char *date,
+                 const char *text, int it, char *out, size_t size)
 {
+	static const char *lines[2][2] = {
+		{ "- Your Highlight at %d%% | Added on %s", "- La tua evidenziazione al %d%% | Aggiunto il %s" },
+		{ "- Your Bookmark at %d%% | Added on %s", "- Il tuo segnalibro al %d%% | Aggiunto il %s" },
+	};
+	const char *line = lines[kind == CLIP_BOOKMARK][it != 0];
+	char head[512], info[160];
+
 	if (author && *author)
-		snprintf(out, size, "%s (%s)\r\n- Your Highlight at %d%% | Added on %s\r\n\r\n%s\r\n==========\r\n",
-		         title, author, percent, date, text);
+		snprintf(head, sizeof head, "%s (%s)", title, author);
 	else
-		snprintf(out, size, "%s\r\n- Your Highlight at %d%% | Added on %s\r\n\r\n%s\r\n==========\r\n",
-		         title, percent, date, text);
+		snprintf(head, sizeof head, "%s", title);
+	snprintf(info, sizeof info, line, percent, date);
+	snprintf(out, size, "%s\r\n%s\r\n\r\n%s\r\n==========\r\n", head, info, kind == CLIP_BOOKMARK || !text ? "" : text);
+}
+
+void clip_date(const struct tm *t, int it, char *out, size_t size)
+{
+	static const char *day_en[7] = { "Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday" };
+	static const char *month_en[12] = { "January", "February", "March", "April", "May", "June", "July",
+	                                     "August", "September", "October", "November", "December" };
+	static const char *day_it[7] = { "domenica", "lunedì", "martedì", "mercoledì", "giovedì", "venerdì", "sabato" };
+	static const char *month_it[12] = { "gennaio", "febbraio", "marzo", "aprile", "maggio", "giugno", "luglio",
+	                                     "agosto", "settembre", "ottobre", "novembre", "dicembre" };
+	int wd = t->tm_wday >= 0 && t->tm_wday < 7 ? t->tm_wday : 0;
+	int mo = t->tm_mon >= 0 && t->tm_mon < 12 ? t->tm_mon : 0;
+
+	if (it)                                    /* "domenica 3 luglio 16 11:16:42", as the Kindle */
+		snprintf(out, size, "%s %d %s %02d %02d:%02d:%02d", day_it[wd], t->tm_mday, month_it[mo],
+		         (t->tm_year + 1900) % 100, t->tm_hour, t->tm_min, t->tm_sec);
+	else
+		snprintf(out, size, "%s, %02d %s %d %02d:%02d:%02d", day_en[wd], t->tm_mday, month_en[mo],
+		         t->tm_year + 1900, t->tm_hour, t->tm_min, t->tm_sec);
+}
+
+const char *clip_file(int it)
+{
+	return it ? CLIPPINGS_IT : CLIPPINGS_EN;
 }

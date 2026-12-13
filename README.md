@@ -37,8 +37,8 @@ See **[Credits](#credits)**.
 | 📚 **Library** | Recent, Title and Author tabs, list or covers, letter and author groups, a progress bar on every book you started. |
 | 📖 **Reader** | EPUB, MOBI, FB2 and TXT reflowed; PDF fitted to the screen. Powered by [MuPDF](https://mupdf.com). |
 | ✍️ **Text** | Font size, typeface, alignment, margins, line spacing, the book's own style on or off. |
-| 🧭 **Navigation** | Contents, go to %, bookmarks, next and previous chapter on the 5-way. Notes and links: follow a footnote and come back with Back. |
-| 🖍️ **Highlights** | Choose a passage word by word; it stays highlighted in gray and goes into `documents/My Clippings.txt`, as on a Kindle. |
+| 🧭 **Navigation** | Contents, go to %, bookmarks (also written to the clippings file, as on a Kindle), next and previous chapter on the 5-way. Notes and links: follow a footnote and come back with Back. |
+| 🖍️ **Highlights** | Choose a passage word by word; it stays highlighted in gray and goes into `documents/My Clippings.txt` (`I miei ritagli.txt` in Italian), as on a Kindle. |
 | 📁 **Folders** | Every file on the drive, with its size; delete files and folders (never `lectio-flash`, which holds the backup). |
 | ⏱️ **Status bar** | Chapter, page / total, percentage, and the time left at your own reading speed. |
 | 🌙 **Night mode** | White on black, tuned to stay readable on e-ink. |
@@ -152,7 +152,7 @@ Device facts and how they were verified are in [NOTES.md](NOTES.md).
 | **Bricking** | Installing overwrites the Kindle's system partition. If Lectio then fails to start *and* the USB drive does not appear, getting back needs the chip's USB recovery mode. On the Kindle 4 it opens without opening the case (5-way Down + Power, NOTES.md), but writing an image back through it has not been tried yet. |
 | **Losing the backup** | The full backup is the **only** way back to Amazon's software, and it belongs to your Kindle. Keep two copies, one outside your computer. |
 | **No Amazon features** | No store, Whispersync, Kindle-format (AZW/KFX) or DRM-protected books. DRM-free EPUB, MOBI, FB2, TXT and PDF work. |
-| **Deep sleep** | Off by default: resuming from suspend without Amazon's power daemon hung the Kindle 4. The sleep screen still shows; the battery lasts days rather than weeks. |
+| **Deep sleep** | Off by default: resuming from suspend without Amazon's power daemon hung the Kindle 4. The sleep screen still shows; the battery lasts days rather than weeks. The log records each suspend and resume. |
 | **Wi-Fi transfer** | The page asks for the 5-digit PIN shown on the Kindle (a new one each time; five wrong tries lock it until OK gives another). The page is plain HTTP, so on an open or shared network someone listening could still read the PIN and the books on their way. Use it on your home network, and leave the screen when you are done (it also switches off after 10 minutes without use). The network password is kept in plain text in `.lectio/wifi.txt` on the drive. |
 | **Warranty** | Jailbreaking and replacing the system software is outside what Amazon supports. |
 

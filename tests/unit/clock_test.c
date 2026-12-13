@@ -1,0 +1,87 @@
+/* The Kindle's clock (src/clock.c): which times are real, the time zone a
+ * browser's figures give, and the time kept on the drive. The time zone
+ * strings are also checked by the C library itself on the PC. */
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <time.h>
+#include "../../src/clock.h"
+#include "../support/check.h"
+
+static void ore_vere(void)
+{
+	CHECK(!clock_valid(0));                                 /* the Kindle's own, January 1970 */
+	CHECK(!clock_valid(1205143));
+	CHECK(clock_valid(1765640000));                         /* December 2025 */
+	CHECK(!clock_valid(5000000000LL));
+}
+
+/* The local hour of t under tz, as the C library reads tz. */
+static int local_hour(const char *tz, time_t t)
+{
+	struct tm tm;
+
+	setenv("TZ", tz, 1);
+	tzset();
+	localtime_r(&t, &tm);
+	return tm.tm_hour;
+}
+
+static void fuso_italiano(void)
+{
+	char tz[64];
+
+	CHECK(tz_posix("Europe/Rome", -60, -120, -60, tz, sizeof tz) == 0);
+	CHECK_EQ_STR(tz, "STD-1DST-2,M3.5.0/2,M10.5.0/3");
+	CHECK_EQ_INT(local_hour(tz, 1765630800), 14);           /* 13 Dec 2025 13:00 UTC: winter, +1 */
+	CHECK_EQ_INT(local_hour(tz, 1752408000), 14);           /* 13 Jul 2025 12:00 UTC: summer, +2 */
+	CHECK_EQ_INT(local_hour(tz, 1743296400), 3);            /* 30 Mar 2025 01:00 UTC: just changed */
+	CHECK_EQ_INT(local_hour(tz, 1743296399), 1);            /* one second before: 01:59 */
+}
+
+static void altri_fusi(void)
+{
+	char tz[64];
+
+	CHECK(tz_posix("Europe/London", 0, -60, -60, tz, sizeof tz) == 0);
+	CHECK_EQ_STR(tz, "STD0DST-1,M3.5.0/1,M10.5.0/2");
+	CHECK(tz_posix("America/New_York", 300, 240, 300, tz, sizeof tz) == 0);
+	CHECK_EQ_STR(tz, "STD5DST4,M3.2.0/2,M11.1.0/2");
+	CHECK_EQ_INT(local_hour(tz, 1752408000), 8);            /* July, -4 */
+	CHECK(tz_posix("Asia/Kolkata", -330, -330, -330, tz, sizeof tz) == 0);
+	CHECK_EQ_STR(tz, "STD-5:30");
+	CHECK_EQ_INT(local_hour(tz, 1765630800), 18);           /* 13:00 UTC is 18:30 */
+	CHECK(tz_posix("Australia/Sydney", -660, -600, -660, tz, sizeof tz) == 0);   /* south: as it is now */
+	CHECK_EQ_STR(tz, "STD-11");
+	CHECK(tz_posix("", -60, -120, -120, tz, sizeof tz) == 0);   /* no name: the offset of now */
+	CHECK_EQ_STR(tz, "STD-2");
+	CHECK(tz_posix(NULL, 0, 0, 0, tz, sizeof tz) == 0);
+	CHECK_EQ_STR(tz, "STD0");
+}
+
+static void fusi_impossibili(void)
+{
+	char tz[64];
+
+	CHECK(tz_posix("Europe/Rome", -60, -120, 5000, tz, sizeof tz) == -1);
+	CHECK(tz_posix("Europe/Rome", -60, -120, -60, tz, 8) == -1);   /* too small: refused */
+}
+
+static void ora_salvata(void)
+{
+	CHECK(clock_restore_to(1205143, 1765640000) == 1765640000);   /* the RTC lost it: back to the last known */
+	CHECK(clock_restore_to(1765650000, 1765640000) == 0);        /* already later: left alone */
+	CHECK(clock_restore_to(1205143, 0) == 0);                    /* nothing saved */
+	CHECK(clock_restore_to(1205143, 1205000) == 0);              /* a 1970 time is no help */
+}
+
+int main(void)
+{
+	puts("clock_test");
+	RUN("Solo un'ora dopo il 2025 conta come vera, non quella del 1970 del Kindle", ore_vere);
+	RUN("Il fuso italiano dà l'ora giusta d'inverno, d'estate e al cambio", fuso_italiano);
+	RUN("Londra, New York, l'India e l'emisfero sud hanno il loro fuso", altri_fusi);
+	RUN("Scostamenti impossibili o spazio troppo piccolo sono rifiutati", fusi_impossibili);
+	RUN("All'avvio si torna all'ultima ora salvata solo se l'orologio è indietro", ora_salvata);
+	return test_summary("clock_test");
+}

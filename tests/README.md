@@ -33,7 +33,10 @@ tests/
 │   ├── meminfo_test.c    src/meminfo.c   memoria libera e uso di Lectio per il log
 │   ├── notes_test.c      src/notes.c     ordine dei link, ritorno, parole, evidenziazioni, ritagli
 │   ├── lang_test.c       src/lang.c      tabella italiana e tr()
-│   ├── cpuboost_test.c   src/cpuboost.c  CPU al massimo dopo un tasto, minimo di nuovo dopo la pausa
+│   ├── cpuboost_test.c   src/cpuboost.c  CPU al massimo dopo un tasto, minimo di nuovo dopo la pausa, riallineamento dopo il risveglio
+│   ├── suspend_test.c    src/suspend.c   modi di sospensione, segno su disco, messaggi del kernel dell'ultima sospensione
+│   ├── clock_test.c      src/clock.c     ore vere, fuso POSIX dal browser (ora legale), ripristino dell'ultima ora
+│   ├── kindle_bookmarks_test.py  scripts/kindle_bookmarks.py  segnalibri del Kindle originale: ritagli, MOBI (PalmDOC), posto nell'EPUB
 │   ├── flash_test.sh     scripts/flash.sh  scritture permesse prima del ripristino USB provato
 │   ├── httpd_test.c      src/httpd.c     richieste, nomi sicuri, multipart a pezzi; pagina, caricamento,
 │   │                                     spazio esaurito, eliminazione, scaricamento su socket veri;
@@ -90,7 +93,7 @@ scritta ogni 10 pagine / alla chiusura / prima dello screensaver / prima dell'US
 stessa pagina, schermate USB e di spegnimento, lingua italiana, impostazioni rovinate, Sudoku
 salvato, pagina già pronta girando avanti e indietro, giri di pagina in coda con un solo refresh, avvio
 dall'indice della libreria, libro comparso a Lectio spento, copertine cancellate rifatte, preparazione delle copertine rimandata con Indietro, righe di memoria nel log, note e link con il ritorno, evidenziazioni (anche dopo un cambio
-di carattere) e My Clippings.txt, esplora file con cartelle protette, margini cambiati senza riaprire,
+di carattere), My Clippings.txt e I miei ritagli.txt in italiano, esplora file con cartelle protette, margini cambiati senza riaprire,
 progressi in Libreria al ritorno dal libro, cancellazione di un libro, copertina dello
 screensaver salvata, trasferimento Wi-Fi (senza rete: ricerca, elenco per segnale e modello di `wifi.txt` scritto;
 password scritta col tastierino e salvata, troppo corta, ritrovata e corretta dopo un errore;
@@ -175,3 +178,15 @@ Dopo un'installazione (`make release`, INSTALL.md), con un libro lungo e uno PDF
     spegne (`.lectio/wifi-log.txt` finisce con `rmmod: status 0`) e la Libreria mostra il libro
     nuovo e non più quello eliminato. Ripetere col cavo USB inserito mentre la pagina è aperta:
     compare la schermata USB e il Wi-Fi si spegne.
+14. **Sospensione** (prova, NOTES.md → Suspend): Impostazioni → Sospensione profonda → sì.
+    Lasciare comparire lo screensaver, aspettare qualche minuto (più di due: il watchdog) e
+    riattivare con il tasto di accensione, almeno dieci volte, anche dentro un libro. Dopo ogni risveglio `.lectio/log.txt` ha `suspend: resumed after N s` con la
+    CPU prima e dopo il riallineamento (dopo deve poter tornare a 800000 a un tasto), e
+    `.lectio/suspend-dmesg.txt` ha i messaggi del kernel di quella sospensione. Se il Kindle
+    si blocca: annotare se si riavvia da solo entro ~2 minuti (watchdog) o resta fermo; al
+    riavvio il log dice `never resumed; restarted N s later`. Batteria: confrontare il calo
+    in una notte con Sì e con No.
+15. **Orologio**: aprire la pagina del Trasferimento Wi-Fi dal telefono e scrivere il PIN; il
+    log dice `clock: set by a browser to …` e la Home/i ritagli hanno la data giusta. Spegnere
+    e riaccendere: la data resta (RTC). Un segnalibro nuovo in `I miei ritagli.txt` ha la data
+    e l'ora del telefono.

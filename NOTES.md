@@ -66,9 +66,33 @@ Confirm with `./Lectio keys` over SSH on stock firmware (or create `.lectio/keys
 | `/proc/sysrq-trigger` | absent on stock 4.1.x (no MAGIC_SYSRQ); flash.sh skips the freeze because `/` is mounted ro | DOC (defconfig) |
 | Charging gate | `arcotg_udc` only charges if the battery id is in `tequila_valid_ids` {12, 76, 140, 204} | DOC (`battery_id.h`) |
 | Driver modules (all `=m`, loaded by `/etc/modules`) | e-ink: `eink_fb_waveform eink_fb_hal eink_fb_shim eink_fb_hal_fslepdc mxc_epdc_fb`; keys: `mxc_keyb tequila_keypad fiveway`; USB: `arcotg_udc g_file_storage` | VERIFIED |
-| Suspend to RAM | with deep sleep on, the screensaver writes `mem` to `/sys/power/state` (`SUSPEND_PATH`); power key wakes; log shows `suspend: resumed` or the error. Off by default: resuming without Amazon's powerd once hung the Kindle 4 (README, Risks) | TBD |
+| Suspend to RAM | with deep sleep on, the screensaver writes `mem` to `/sys/power/state` (`SUSPEND_PATH`); power key wakes; log shows `suspend: resumed after N s` or the error. Off by default: resuming without Amazon's powerd once hung the Kindle 4 (README, Risks). Diagnostics and what powerd does: section Suspend below | TBD |
 | CPU clocking | cpufreq 160–800 MHz, governor `ondemand` (set by rc.local); Lectio raises `scaling_min_freq` to the maximum for 1 s after each key (`cpuboost.c`). The hardware DVFS of the core (`mxc_dvfs_core.0/enable`, also `busfreq.0` present) is turned **off** by rc.local: while on, the cpufreq driver ignores the governor and the CPU sat at 160 MHz through every refresh (page ~125 ms instead of ~20) | VERIFIED (2026-12-01, OTTIMIZZAZIONI.md); battery use without DVFS not yet measured |
 | USBNetwork hack addresses | Kindle 192.168.15.244, PC 192.168.15.201 | DOC (hack default; check its config) |
+
+## Suspend
+What Amazon's system does, and what Lectio does without it (2026-12-13). Sources: powerd
+disassembled from this unit's backup (`p1.img`, `/usr/bin/powerd`, settings in
+`/etc/kdb.src/yoshi/system/daemon/powerd/`), and the Amazon 2.6.31 kernel source
+(mirror: github.com/fread-ink/fread-kernel-k4).
+
+| Fact | Value | Status |
+|---|---|---|
+| powerd states | active → screen saver (`t1_timeout` 600 s) → ready to suspend (`t2_timeout` 60 s, `r2s_grace_timeout` 5 s) → suspended. Before writing it sends the LIPC event `suspending` and waits for its clients by level (`suspend_levels` 0x4C0: framework 10, cmd 7, Wi-Fi 6: wifid unloads `ar6003`) | DOC (powerd, kdb) |
+| powerd just before the write | waits the suspend grace; writes the RTC alarm (seconds) to `/sys/devices/platform/mxc_rtc.0/wakeup_enable`; checks the battery; syncs the logs; then `mem` to `/sys/power/state`. On resume: event `resuming`, cpufreq touched again after 30 s (`cpufreq_post_suspend_delay`). Its governor change is off on the Kindle 4 (`cpufreq_do_not_change` 1). It also reads `/proc/fiveway_wake` (was the 5-way the wake source?), writes `lock`/`unlock` to `/proc/keypad` and `/proc/fiveway`, and uses `FBIOBLANK` on `/dev/fb0` | DOC (disassembly) |
+| Kernel on suspend (`arch/arm/mach-mx5/pm.c`) | `mem` = STOP with DDR self-refresh from iRAM code; `standby` = WAIT, `cpu_do_idle()`, no self-refresh. Before both it sets the CPU to 160 MHz but tells cpufreq it went to 800, and does not restore the clock on resume: cpufreq then believes it is at the maximum and neither ondemand nor a raised minimum ask for more. Lectio fixes it after each resume (`cpuboost_resync`: maximum lowered to the minimum and back, governor written again) | DOC (source); fix TBD on the Kindle |
+| EPDC on suspend (`mxc_epdc_fb.c`) | blanks with powerdown, waits up to 5 s for the panel; on timeout the suspend is aborted (`-ETIMEDOUT`), not hung | DOC (source) |
+| Watchdog | `mxc_wdt` always on (NOWAYOUT), 127 s, fed by the kernel itself. Its control word (`mxc_wdt_config`) sets WDZST (paused in STOP and DOZE) but **not WDW**: in WAIT mode it keeps counting. On suspend the driver stops feeding it. So `standby` (WAIT) resets the Kindle about 2 min after it goes to sleep; `mem` (STOP) is safe from it. The bits are write-once after probe | VERIFIED (2026-12-13: two standby suspends of 41 s and 8 s resumed, one longer was reset: `never resumed; restarted 137 s later`; source) |
+| VFP on suspend (`arch/arm/vfp/vfpmodule.c`) | `vfp_pm_suspend` saves the floating-point registers only if the suspending task has the unit on, into that task, then forgets the owner: registers held lazily for another task are lost (Lectio's Home lost its text size). Lectio writes the suspend from a child that first runs `vmrs`, so the kernel saves Lectio's registers before | VERIFIED (menu text kept after resumes from Home) |
+| Debug | no `CONFIG_PM_DEBUG`: no `/sys/power/pm_test`, no `pm_trace`. Lectio writes `.lectio/suspend-pending` (synced) before the write and removes it after; at start a leftover one is logged as `never resumed; restarted N s later`. After each resume the kernel's messages from `PM: Syncing filesystems` on go to `.lectio/suspend-dmesg.txt` | Lectio |
+| Field reports | kindle-dash and weather-on-kindle4nt suspend with a bare `echo mem` for weeks, but with powerd still running (and Wi-Fi reloaded after); a mainline 6.6 port (github.com/qwert-Xx/kindle4nt-linux) has `mem` working with power-key and RTC wake | DOC (web) |
+
+## Clock
+| Fact | Value | Status |
+|---|---|---|
+| RTC | `rtc-mxc_v2` (PMIC MC13892), `/dev/rtc0`; the stock kernel has `CONFIG_RTC_HCTOSYS=y` from `rtc0`, so the system clock comes from it at boot. Unset, it counts from January 1970 (the log's times were ~1.2 million) | DOC (defconfig, log) |
+| Stock | powerd keeps the time in `/var/local/system/last_time` (`SYS_TIME_FILE`) and sets it back if needed; the framework set the time from the network | DOC (powerd, kdb) |
+| Lectio | the Wi-Fi transfer page posts the device's time and zone to `/time`; Lectio calls `settimeofday`, `RTC_SET_TIME` on `/dev/rtc0`, and keeps `.lectio/clock` and `.lectio/timezone` (POSIX TZ, `clock.c`). At start a clock behind `.lectio/clock` is set to it | TBD on the Kindle |
 
 ## Wi-Fi
 Used only by Home → Wi-Fi transfer (`src/transfer.c`): Lectio runs `sh /etc/wifi.sh on` in
@@ -147,6 +171,8 @@ off again at the end, also after a failure. The password is never written to the
 - 2026-12-01: these notes rewritten around the Kindle 4 NT, the only unit Lectio runs on; the Kindle 5th gen facts are marked MINIOS.
 - 2026-12-02: Wi-Fi test added (`WIFI_TEST`): Amazon's AR6003 driver, firmware and wpa_supplicant in the system image, loaded only for the test. First run on the Kindle 4 NT: `RESULT: OK` (connected, DHCP address, gateway answers, driver unloaded). `tail` and `rmdir` were missing from the system, so the ping and kernel lines were empty; added.
 - 2026-12-02: network chosen on the Kindle: scan in 2.8 s, the saved network chosen from the list, password kept, connected in 2.5 s.
+- 2026-12-13: after a `mem` suspend from Home, the menu lost its text at the first key (from a book it did not). Not the display: Lectio's own screen had no menu text (saved and looked at), its text size was 0. Cause: Amazon's kernel (`arch/arm/vfp/vfpmodule.c`, `vfp_pm_suspend`) saves the VFP registers only when the suspending task has the unit on, then clears whose they were; Lectio's registers, still only in the unit (saved lazily), were lost, and Lectio got an older copy back. Home, waiting for a key, kept its text size in one; entered again (from a book) it loaded it afresh. Fixed upstream in 2.6.39. Lectio now writes the suspend from a child that first runs a VFP instruction, which makes the kernel save Lectio's registers (`write_suspend` in main.c). Ruled out on the way: the EPDC registers, working buffer and waveform, VCOM, temperature, clocks and pins, stray DMA into memory (a 120 MB pattern stayed intact).
+- 2026-12-13: suspend studied (section Suspend): the CPU clock set right after each resume, and diagnostics in the log. A Light (`standby`) choice was tried on the Kindle 4 NT and removed: the watchdog resets the Kindle after ~2 min in it. Deep sleep (`mem`) still to be tried (tests/README.md, check 14).
 - 2026-12-02: Wi-Fi transfer on the Kindle: two connections failed at association (repeated disconnects while associating, -70 dBm); with power save off and 60 s, connected in 3.6 s (DHCP included), a book deleted and a PDF uploaded from a browser; library index updated.
 - 2026-12-02: PIN on the Kindle 4 NT: shown on the transfer screen, typed in a phone browser, the book list opened.
 - 2026-12-02: second Wi-Fi run, full log: `RESULT: OK`, connected after one failed association (25.8 s), gateway ping 9.5 ms average, driver unloaded in 0.5 s.

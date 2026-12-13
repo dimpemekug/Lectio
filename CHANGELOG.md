@@ -4,6 +4,43 @@ Newest first. Lectio 1.0 is the first version under the name Lectio; everything 
 "minios — Unreleased" down is **minios** by ywtak (https://github.com/ywtak/minos), kept here
 as written.
 
+## Unreleased
+
+### Deep sleep (to be tried on the Kindle)
+- After each resume the CPU clock is set right again: by the i.MX50 kernel's source, a
+  suspend leaves cpufreq believing the CPU is at 800 MHz while it runs at 160, and then it
+  does not speed up for a page.
+- After waking from deep sleep on Home, the menu lost its text at the first key. Amazon's
+  kernel lost the floating-point registers Lectio held across the suspend (Home kept its
+  text size in one); the suspend is now written by a child process that first makes the
+  kernel save them.
+- The log says what each suspend did: clock and battery before, seconds asleep, clock after.
+  A suspend that never came back is reported at the next start, with how long until the
+  restart. The kernel's messages of the last suspend are kept in `.lectio/suspend-dmesg.txt`.
+
+### Clock
+- The Kindle's clock is set by the Wi-Fi transfer page: the phone or computer that opens it
+  sends its time and time zone (with the summer time rules of Europe and North America).
+  Lectio sets the system clock and the battery-backed RTC, which the kernel reads at boot,
+  and keeps the time and zone in `.lectio/clock` and `.lectio/timezone`. Before, the clock
+  started in January 1970, and so did the dates of clippings and bookmarks.
+- If the RTC loses the time, Lectio goes back at start to the last time it knew.
+
+### Bookmarks from the Kindle's own software
+- `scripts/kindle_bookmarks.py` brings the bookmarks kept by Amazon's software in the
+  clippings file ("Segnalibro Pos. 3120") into Lectio: it reads the text at that Kindle
+  location in the book's MOBI, finds the same words in its EPUB and adds a bookmark there
+  ("Kindle, pos. 3120"). Without `--write` it only shows what it would do; run again, it
+  adds nothing twice.
+
+### Highlights
+- In Italian, highlights go into `documents/I miei ritagli.txt`, the file an Italian Kindle
+  keeps, written the same way ("La tua evidenziazione al 34% | Aggiunto il domenica 3 luglio
+  16 …"), so they join the clippings made before Lectio. In English they stay in
+  `My Clippings.txt`. A new clippings file starts with a BOM, as the Kindle's.
+- Bookmarks go into the clippings file too, as on a Kindle ("Il tuo segnalibro al 34%",
+  "Your Bookmark at 34%"); removing one leaves its clipping, as for highlights.
+
 ## Lectio 1.1 — 2026-12-02
 
 Books over Wi-Fi: Lectio connects the Kindle to your network and gives a web page, opened

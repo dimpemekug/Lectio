@@ -93,7 +93,9 @@ static void libreria_vuota_e_risveglio(void)
 	CHECK_EQ_STR(tr("EPUB, MOBI, FB2, TXT or PDF books onto it."), "e copia libri EPUB, MOBI, FB2, TXT o PDF.");
 	CHECK_EQ_STR(tr("Press any key to wake"), "Premi un tasto per riattivarlo");
 	CHECK_EQ_STR(tr("Press power to wake"), "Premi accensione per riattivarlo");
+	CHECK(lang_italian());                                  /* the clippings go to I miei ritagli.txt */
 	lang_use("en");
+	CHECK(!lang_italian());
 }
 
 static void etichetta_e_valore(void)

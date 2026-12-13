@@ -19,8 +19,18 @@
 #include "lectio.h"
 #include "meminfo.h"
 #include "cpuboost.h"
+#include "suspend.h"
+#include "clock.h"
+#include <sys/time.h>
+#ifdef __linux__
+#include <sys/ioctl.h>
+#include <sys/klog.h>
+#include <linux/rtc.h>
+#endif
 
 #define LOG_FILE STATE_DIR "/log.txt"
+#define SUSPEND_MARK  STATE_DIR "/suspend-pending"   /* there while the device is suspended (suspend.h) */
+#define SUSPEND_KLOG  STATE_DIR "/suspend-dmesg.txt" /* the kernel's messages of the last suspend */
 
 fz_context *ctx;
 uint8_t screen[SCREEN_W * SCREEN_H];
@@ -245,24 +255,220 @@ static void settle(void)
 #endif
 }
 
-/* Suspend to RAM like the stock screensaver; the write returns after the
- * wake-up (power key). -1 if the kernel refused. */
-static int sleep_now(void)
+/* ---- the clock (clock.h) ------------------------------------------------------- */
+
+static void tz_use(const char *tz)
 {
+	if (tz && *tz) {
+		setenv("TZ", tz, 1);
+		tzset();
+	}
+}
+
+/* The system clock and the RTC to t. On the PC only the log says so. */
+static int clock_write(long long t)
+{
+#if defined(__linux__) && !defined(HOST)
+	struct timeval tv = { (time_t)t, 0 };
+	struct rtc_time rt;
+	struct tm tm;
+	time_t tt = (time_t)t;
 	int fd, ok;
 
-	cpuboost_off(&boost);                  /* the governor's own minimum while asleep */
-	sync();
-	if ((fd = open(SUSPEND_PATH, O_WRONLY)) < 0) {
-		logmsg("suspend: %s: %s", SUSPEND_PATH, strerror(errno));
+	if (settimeofday(&tv, NULL)) {
+		logmsg("clock: settimeofday: %s", strerror(errno));
 		return -1;
 	}
-	ok = write(fd, "mem", 3) == 3;
+	gmtime_r(&tt, &tm);                    /* the RTC keeps UTC */
+	memset(&rt, 0, sizeof rt);
+	rt.tm_sec = tm.tm_sec, rt.tm_min = tm.tm_min, rt.tm_hour = tm.tm_hour;
+	rt.tm_mday = tm.tm_mday, rt.tm_mon = tm.tm_mon, rt.tm_year = tm.tm_year;
+	if ((fd = open(RTC_DEV, O_RDONLY)) < 0) {
+		logmsg("clock: %s: %s", RTC_DEV, strerror(errno));
+		return 0;                          /* the system clock is set all the same */
+	}
+	ok = ioctl(fd, RTC_SET_TIME, &rt) == 0;
 	if (!ok)
-		logmsg("suspend: %s", strerror(errno));
+		logmsg("clock: RTC_SET_TIME: %s", strerror(errno));
 	close(fd);
-	if (ok)
-		logmsg("suspend: resumed");
+	return 0;
+#else
+	(void)t;
+	return 0;
+#endif
+}
+
+/* The last real time on the drive: back to it after a restart whose RTC lost it. */
+static void clock_save(void)
+{
+	char text[32];
+	long long now = (long long)time(NULL);
+
+	if (!clock_valid(now))
+		return;
+	snprintf(text, sizeof text, "%lld\n", now);
+	file_put(CLOCK_FILE, text);
+}
+
+void clock_set(long long t, const char *tz)
+{
+	char text[80];
+	long long was = (long long)time(NULL);
+
+	if (!clock_valid(t))
+		return;
+	if (clock_write(t))
+		return;
+	snprintf(text, sizeof text, "%s\n", tz);
+	file_put(TZ_FILE, text);
+	tz_use(tz);
+	snprintf(text, sizeof text, "%lld\n", t);
+	file_put(CLOCK_FILE, text);
+	logmsg("clock: set by a browser to %lld (%+lld s), time zone %s", t, t - was, tz);
+}
+
+/* At start: the time zone, and the last time known if the clock is behind it. */
+static void clock_start(void)
+{
+	char text[80] = "";
+	long long saved = 0, to;
+	FILE *f;
+
+	if ((f = fopen(TZ_FILE, "r"))) {
+		if (fgets(text, sizeof text, f)) {
+			text[strcspn(text, "\r\n")] = 0;
+			tz_use(text);
+		}
+		fclose(f);
+	}
+	if ((f = fopen(CLOCK_FILE, "r"))) {
+		if (fscanf(f, "%lld", &saved) != 1)
+			saved = 0;
+		fclose(f);
+	}
+	if ((to = clock_restore_to((long long)time(NULL), saved)) && !clock_write(to))
+		logmsg("clock: behind the last time known; set to %lld (the RTC lost it)", to);
+	else if (!clock_valid((long long)time(NULL)))
+		logmsg("clock: not set yet; open the Wi-Fi transfer page to set it");
+}
+
+/* The kernel's messages from the last suspend on, into SUSPEND_KLOG (only
+ * the last suspend: the file is replaced each time). */
+static void save_klog(void)
+{
+#ifdef __linux__
+	int n = klogctl(10, NULL, 0), len;     /* SYSLOG_ACTION_SIZE_BUFFER */
+	char *buf;
+	const char *from;
+	FILE *f;
+
+	if (n <= 0 || !(buf = malloc(n)))
+		return;
+	if ((len = klogctl(3, buf, n)) > 0) {  /* SYSLOG_ACTION_READ_ALL */
+		from = klog_last_suspend(buf, len);
+		if (!from)
+			from = len > 4096 ? buf + len - 4096 : buf;
+		if ((f = fopen(SUSPEND_KLOG, "w"))) {
+			fwrite(from, 1, buf + len - from, f);
+			fclose(f);
+		}
+	}
+	free(buf);
+#endif
+}
+
+/* At start: a marker left over means the last suspend never resumed. */
+static void suspend_check_previous(void)
+{
+	char text[64] = "", state[16];
+	long when;
+	FILE *f = fopen(SUSPEND_MARK, "r");
+
+	if (!f)
+		return;
+	if (!fgets(text, sizeof text, f))
+		text[0] = 0;
+	fclose(f);
+	remove(SUSPEND_MARK);
+	if (suspend_mark_parse(text, state, sizeof state, &when) == 0)
+		logmsg("suspend: the %s suspend at %ld never resumed; restarted %ld s later",
+		       state, when, (long)time(NULL) - when);
+}
+
+/* The suspend is written by a child process that first touches the VFP
+ * (the floating-point unit). Amazon's 2.6.31 kernel saves the VFP
+ * registers at suspend only if the suspending task has the unit switched
+ * on, and then forgets whose they were: registers Lectio still held only in
+ * the unit (they are saved lazily, when another task needs it) were lost,
+ * and Lectio got back an old copy. Home, waiting for a key, kept its text
+ * size in one: after a suspend its menu came out with no text. The child's
+ * first VFP instruction makes the kernel save Lectio's registers to memory,
+ * from where they come back after the resume. (Linux fixed this in 2.6.39:
+ * the state is saved for the task that owns the unit.) */
+static void vfp_touch(void)
+{
+#if defined(__arm__) && defined(__ARM_FP)
+	unsigned int fpscr;
+
+	__asm__ volatile("vmrs %0, fpscr" : "=r"(fpscr));
+	(void)fpscr;
+#endif
+}
+
+/* 0 if the kernel took "state" and came back from it, else an errno. */
+static int write_suspend(const char *state)
+{
+	pid_t pid = fork();
+	int st, err;
+
+	if (pid == 0) {
+		int fd;
+
+		vfp_touch();
+		if ((fd = open(SUSPEND_PATH, O_WRONLY)) < 0)
+			_exit(errno & 0xff ? errno & 0xff : 1);
+		err = write(fd, state, strlen(state)) == (ssize_t)strlen(state) ? 0 : errno & 0xff ? errno & 0xff : 1;
+		close(fd);
+		_exit(err);
+	}
+	if (pid < 0)
+		return errno ? errno : 1;
+	while (waitpid(pid, &st, 0) < 0)
+		if (errno != EINTR)
+			return errno;
+	return WIFEXITED(st) ? WEXITSTATUS(st) : EIO;
+}
+
+/* Suspend like the stock screensaver: "mem" (to RAM); the
+ * write returns after the wake-up (power key). -1 if the kernel refused.
+ * The log says what happened around it (suspend.h); the CPU's clock is set
+ * right again afterwards (cpuboost_resync). */
+static int sleep_now(const char *state)
+{
+	char mark[64];
+	long t0 = (long)time(NULL);
+	int err, ok, pct = -1, mah, ma;
+
+	cpuboost_off(&boost);                  /* the governor's own minimum while asleep */
+	battery_read(&pct, &mah, &ma);
+	logmsg("suspend: %s, cpu %ld kHz (governor's %ld), battery %d%%", state, cpu_khz(),
+	       read_long(CPUFREQ_DIR "/scaling_cur_freq"), pct);
+	if (!suspend_mark_format(mark, sizeof mark, state, t0))
+		file_put(SUSPEND_MARK, mark);
+	sync();
+	err = write_suspend(state);
+	ok = !err;
+	if (!ok)
+		logmsg("suspend: %s: %s", SUSPEND_PATH, strerror(err));
+	remove(SUSPEND_MARK);
+	if (ok) {
+		long cpu = cpu_khz(), gov = read_long(CPUFREQ_DIR "/scaling_cur_freq");
+
+		cpuboost_resync(&boost);
+		logmsg("suspend: resumed after %ld s; cpu %ld kHz (governor's %ld), after resync %ld (%ld)",
+		       (long)time(NULL) - t0, cpu, gov, cpu_khz(), read_long(CPUFREQ_DIR "/scaling_cur_freq"));
+		save_klog();
+	}
 	return ok ? 0 : -1;
 }
 
@@ -277,6 +483,7 @@ static void screensaver(void)
 	int i, shown = 0, c = 0;
 
 	reader_flush();                        /* the position, before the device may sleep */
+	clock_save();
 	memcpy(saved, screen, sizeof saved);
 	gfx_fill(0, 0, SCREEN_W, SCREEN_H, 255);
 	if (set.saver == SAVER_COVER && reader_open && lib_last_read())   /* the book being read */
@@ -288,17 +495,17 @@ static void screensaver(void)
 	if (!shown) {
 		gfx_text_bold((SCREEN_W - gfx_text_w("Lectio", 72)) / 2, SCREEN_H / 2, 72, 0, "Lectio");
 		/* without deep sleep any key wakes it; from suspend only the power key */
-		const char *wake = set.deep_sleep ? "Press power to wake" : "Press any key to wake";
+		const char *wake = suspend_state(set.deep_sleep) ? "Press power to wake" : "Press any key to wake";
 		gfx_text((SCREEN_W - gfx_text_w(tr(wake), 22)) / 2, SCREEN_H / 2 + 60, 22, 0, wake);
 	}
 	disp_flush(1);
 	settle();                              /* let the panel finish before the CPU sleeps */
 	/* Deep sleep is off by default: resuming without Amazon's powerd
 	 * sometimes left the Kindle 4 hung. Without it the CPU idles here. */
-	if (set.deep_sleep && !sleep_now())
+	if (suspend_state(set.deep_sleep) && !sleep_now(suspend_state(set.deep_sleep))) {
 		while (input_raw(300) >= 0)        /* swallow the key that woke us */
 			;
-	else
+	} else
 		while ((c = input_raw(POLL_MS)) < 0 && !usb_online())
 			;
 	if (usb_online())
@@ -369,6 +576,7 @@ static void power_off(void)
 
 	if (!battery_read(&pct, &mah, &ma))
 		snprintf(batt, sizeof batt, tr("Battery: %d%%"), pct);
+	clock_save();
 	gfx_status("Lectio", last ? -1 : ICON_POWER, "Lectio is off", lines, 2);
 	if (!last || !lib_cover(last, UI_SIDE + 12, UI_HEADER_H + 12, SCREEN_W - 2 * UI_SIDE - 24,
 	                        UI_STATUS_TILE_H - 24))
@@ -461,6 +669,8 @@ static int ui(int keys)
 	lang_init();
 	settings_load();
 	logmsg("lectio start");
+	clock_start();
+	suspend_check_previous();
 	profile_check();
 	if (cpuboost_init(&boost, CPUFREQ_DIR) == 0)
 		logmsg("cpufreq: %s, %s-%s kHz; a key raises the minimum to the maximum",

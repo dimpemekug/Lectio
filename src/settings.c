@@ -53,7 +53,7 @@ static const struct field fields[] = {
 	{ "lr_keys", f_lr, LR_MODES },
 	{ "night", f_night, 2 },
 	{ "time_left", f_time, 2 },
-	{ "deep_sleep", f_deep, 2 },
+	{ "deep_sleep", f_deep, SLEEP_MODES },
 };
 #define NFIELDS (int)(sizeof fields / sizeof *fields)
 

@@ -38,7 +38,9 @@ static void sospensione_profonda(void)
 
 	CHECK(def.deep_sleep == 0);
 	settings_parse(&s, "deep_sleep 1\n");
-	CHECK(s.deep_sleep == 1);
+	CHECK(s.deep_sleep == SLEEP_MEM);
+	settings_parse(&s, "deep_sleep 2\n");                 /* the standby of a test version: off */
+	CHECK(s.deep_sleep == SLEEP_OFF);
 }
 
 static void riga_senza_valore(void)
@@ -76,7 +78,7 @@ static void chiave_di_impaginazione(void)
 
 	back = s;
 	back.sort = SORT_TITLE, back.saver = SAVER_LOGO, back.view = VIEW_COVERS, back.reverse = 1;
-	back.lr_keys = LR_PAGE, back.night = 1, back.time_left = 0, back.refresh = 0, back.deep_sleep = 1;
+	back.lr_keys = LR_PAGE, back.night = 1, back.time_left = 0, back.refresh = 0, back.deep_sleep = SLEEP_MEM;
 	CHECK(settings_layout_key(&s) == settings_layout_key(&back));
 	back = s, back.face = FACE_SANS;
 	CHECK(settings_layout_key(&s) != settings_layout_key(&back));
@@ -128,7 +130,7 @@ int main(void)
 	RUN("Un file vuoto o mancante dà tutte le impostazioni predefinite", file_vuoto);
 	RUN("Le chiavi sconosciute e i valori fuori intervallo si ignorano", valori_e_chiavi_sconosciute);
 	RUN("Gli ordinamenti delle versioni vecchie tornano al predefinito", ordinamenti_vecchi);
-	RUN("La sospensione profonda resta spenta finché non si sceglie", sospensione_profonda);
+	RUN("La sospensione profonda resta spenta finché non si sceglie; la leggera di prova torna spenta", sospensione_profonda);
 	RUN("Una riga senza valore non ferma le altre", riga_senza_valore);
 	RUN("Ciò che si scrive si rilegge uguale", andata_e_ritorno);
 	RUN("Un buffer troppo piccolo è rifiutato, non tagliato", buffer_troppo_piccolo);

@@ -26,6 +26,7 @@ extern int profile_on;
 void profile_check(void);
 long prof_ms(void);
 long cpu_khz(void);                            /* the CPU's clock now, from cpufreq; -1 unknown */
+void clock_set(long long t, const char *tz);   /* the time from a browser: system clock, RTC, drive (clock.h) */
 #define TIMED(name, stmt) do { \
 		long t0_ = profile_on ? prof_ms() : 0; \
 		stmt; \

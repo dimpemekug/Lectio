@@ -893,7 +893,7 @@ static void s_fill(void)
 	snprintf(s_values[S_LR], 48, "%s", tr(lr_names[set.lr_keys]));
 	snprintf(s_values[S_NIGHT], 48, "%s", tr(onoff[set.night]));
 	snprintf(s_values[S_SAVER], 48, "%s", tr(saver_names[set.saver]));
-	snprintf(s_values[S_DEEP], 48, "%s", tr(onoff[set.deep_sleep]));
+	snprintf(s_values[S_DEEP], 48, "%s", tr(onoff[set.deep_sleep == SLEEP_MEM]));
 	if (!battery_read(&pct, &mah, &ma))
 		snprintf(s_values[S_BATTERY], 48, "%d%%", pct);
 	else
@@ -959,7 +959,7 @@ int settings_run(void)
 			case S_STATUS:  set.status_bar = !set.status_bar, changed = 1; break;
 			case S_TIME:    set.time_left = !set.time_left, changed = 1; break;
 			case S_NIGHT:   set.night = !set.night, changed = 1; break;
-			case S_DEEP:    set.deep_sleep = !set.deep_sleep, changed = 1; break;
+			case S_DEEP:    set.deep_sleep = set.deep_sleep == SLEEP_MEM ? SLEEP_OFF : SLEEP_MEM, changed = 1; break;
 			case S_FONT: {
 				char lines[SET_FONTS][16];
 				const char *names[SET_FONTS];

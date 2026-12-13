@@ -223,14 +223,19 @@
 #define LANG_FILE           STATE_DIR "/lang"   /* "it" = Italian; absent = English (lang.c) */
 #define POS_FILE            STATE_DIR "/pos"      /* reading positions, most recent last */
 #define SETTINGS_FILE       STATE_DIR "/settings"
+#define CLOCK_FILE          STATE_DIR "/clock"     /* the last real time known (clock.h) */
+#define TZ_FILE             STATE_DIR "/timezone"  /* POSIX TZ from the browser that set the clock */
+#define RTC_DEV             "/dev/rtc0"            /* the PMIC's RTC, read by the kernel at boot */
 #define BOOKMARK_FILE       STATE_DIR "/bookmarks"
 #define HIGHLIGHT_FILE      STATE_DIR "/highlights"  /* passages highlighted, per book */
 #define HIGHLIGHT_MAX       64     /* per book */
-#define CLIPPINGS_FILE      USERSTORE_MNT "/documents/My Clippings.txt"   /* the Kindle's own place */
+#define CLIPPINGS_DIR       USERSTORE_MNT "/documents"   /* the Kindle's own place for the clippings */
+#define CLIPPINGS_EN        "My Clippings.txt"
+#define CLIPPINGS_IT        "I miei ritagli.txt"           /* what an Italian Kindle calls it */
 #define FINISHED_FILE       STATE_DIR "/finished"
 #define STATS_FILE          STATE_DIR "/stats"     /* reading speed */
 #define SCREENSHOT_DIR      USERSTORE_MNT "/screenshots"
-#define HIDDEN_FILES        { "My Clippings.txt", "I miei ritagli.txt", "You are Jailbroken.txt" }
+#define HIDDEN_FILES        { CLIPPINGS_EN, CLIPPINGS_IT, "You are Jailbroken.txt" }
 #define PAGES_FILE          STATE_DIR "/pages"    /* page counts per chapter, per layout */
 #define LIBRARY_INDEX       STATE_DIR "/library"  /* the last scan: Home at start without scanning */
 #define PROFILE_FILE        STATE_DIR "/profile"  /* present: TIMED() lines in the log (lectio.h) */

@@ -41,8 +41,21 @@ int hl_format(const struct highlight *h, int n, char *out, size_t size);   /* -1
  *   - Your Highlight at 34% | Added on Sunday, 29 November 2026 10:21:33
  *
  *   text
- *   ==========                                                          */
-void clip_format(const char *title, const char *author, int percent, const char *date, const char *text,
-                 char *out, size_t size);
+ *   ==========
+ * it: as an Italian Kindle writes "I miei ritagli.txt":
+ *   - La tua evidenziazione al 34% | Aggiunto il domenica 29 novembre 26 10:21:33
+ * A bookmark has no text ("- Your Bookmark at 34%", "- Il tuo segnalibro al
+ * 34%"), as the Kindle writes one. */
+enum clip_kind { CLIP_HIGHLIGHT, CLIP_BOOKMARK };
+void clip_format(enum clip_kind kind, const char *title, const char *author, int percent, const char *date,
+                 const char *text, int it, char *out, size_t size);
+
+/* The date of a clipping, in English or (it) in Italian as the Kindle
+ * writes it; no locale needed. */
+struct tm;
+void clip_date(const struct tm *t, int it, char *out, size_t size);
+
+/* The clippings file's name: CLIPPINGS_IT in Italian, else CLIPPINGS_EN. */
+const char *clip_file(int it);
 
 #endif

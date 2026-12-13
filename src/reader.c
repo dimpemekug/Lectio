@@ -391,6 +391,31 @@ static int by_place(const void *a, const void *b)
 	return x->frac < y->frac ? -1 : x->frac > y->frac;
 }
 
+/* One clipping added to the clippings file, as the Kindle does for a
+ * highlight or a bookmark: My Clippings.txt, or I miei ritagli.txt in
+ * Italian (notes.h). */
+static void clip_append(enum clip_kind kind, int percent, const char *text)
+{
+	char clip[HL_TEXT * 2 + 512], date[64], author[96] = "", path[256];
+	time_t now = time(NULL);
+	FILE *f;
+	int it = lang_italian();
+
+	if (fz_lookup_metadata(ctx, R.doc, FZ_META_INFO_AUTHOR, author, sizeof author) <= 0)
+		author[0] = 0;
+	clip_date(localtime(&now), it, date, sizeof date);
+	clip_format(kind, R.title, author, percent, date, text, it, clip, sizeof clip);
+	mkdir(CLIPPINGS_DIR, 0755);
+	snprintf(path, sizeof path, "%s/%s", CLIPPINGS_DIR, clip_file(it));
+	if ((f = fopen(path, "ab"))) {
+		fseek(f, 0, SEEK_END);
+		if (ftell(f) == 0)
+			fputs("\xEF\xBB\xBF", f);          /* a new file starts with a BOM, as the Kindle's */
+		fputs(clip, f);
+		fclose(f);
+	}
+}
+
 static void mark_add(fz_location loc)
 {
 	struct mark *m;
@@ -403,6 +428,7 @@ static void mark_add(fz_location loc)
 	m->frac = frac_of(loc);
 	m->percent = percent_of(loc);
 	snprintf(m->label, sizeof m->label, "%s", t >= 0 ? R.toc[t].title : R.title);
+	clip_append(CLIP_BOOKMARK, m->percent, NULL);   /* before the sort moves it */
 	qsort(R.marks, R.nmarks, sizeof *R.marks, by_place);
 	marks_save();
 }
@@ -1041,9 +1067,6 @@ static int highlight_pick(struct view *v, int *piece, fz_location loc, int *quit
 			hl_normalize(text);
 			if (*text && R.nhls < HIGHLIGHT_MAX) {
 				struct highlight *h = &R.hls[R.nhls++];
-				char clip[HL_TEXT * 2 + 512], date[64], author[96] = "";
-				time_t now = time(NULL);
-				FILE *f;
 				h->chapter = loc.chapter;
 				h->frac = frac_of(loc);
 				h->percent = percent_of(loc);
@@ -1051,15 +1074,7 @@ static int highlight_pick(struct view *v, int *piece, fz_location loc, int *quit
 				h->nth = occurrence(tp, text, w[a].box);
 				snprintf(h->text, sizeof h->text, "%s", text);
 				hls_save();
-				if (fz_lookup_metadata(ctx, R.doc, FZ_META_INFO_AUTHOR, author, sizeof author) <= 0)
-					author[0] = 0;
-				strftime(date, sizeof date, "%A, %d %B %Y %H:%M:%S", localtime(&now));
-				clip_format(R.title, author, h->percent, date, h->text, clip, sizeof clip);
-				mkdir(USERSTORE_MNT "/documents", 0755);
-				if ((f = fopen(CLIPPINGS_FILE, "ab"))) {
-					fputs(clip, f);
-					fclose(f);
-				}
+				clip_append(CLIP_HIGHLIGHT, h->percent, h->text);
 				added = 1;
 			}
 			break;
