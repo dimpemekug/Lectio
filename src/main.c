@@ -652,16 +652,16 @@ static void power_off(void)
 	const char *last = lib_last_read();
 	char batt[48] = "";
 	const char *lines[2] = { "Press the power key to switch it on", batt };
-	int pct, mah, ma;
+	int pct, mah, ma, ax, ay, aw, ah;
 
 	if (!battery_read(&pct, &mah, &ma))
 		snprintf(batt, sizeof batt, tr("Battery: %d%%"), pct);
 	net_time_stop();
 	clock_save();
 	gfx_status("Lectio", last ? -1 : ICON_POWER, "Lectio is off", lines, 2);
-	if (!last || !lib_cover(last, UI_SIDE + 12, UI_HEADER_H + 12, SCREEN_W - 2 * UI_SIDE - 24,
-	                        UI_STATUS_TILE_H - 24))
-		gfx_icon(ICON_POWER, SCREEN_W / 2, UI_HEADER_H + UI_STATUS_TILE_H / 2);
+	gfx_status_art(&ax, &ay, &aw, &ah);       /* the cover where the theme puts the icon */
+	if (last && !lib_cover(last, ax, ay, aw, ah))   /* without a book gfx_status drew the icon */
+		gfx_icon(ICON_POWER, ax + aw / 2, ay + ah / 2);
 	disp_flush(1);
 	settle();
 #ifdef HOST

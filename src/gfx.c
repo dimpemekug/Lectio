@@ -742,6 +742,19 @@ void gfx_icon(int kind, int cx, int cy)
 
 /* Header, a grey tile (with an icon, or left for the caller when icon < 0),
  * a bold title and some lines of text under it. Returns the y below them. */
+/* Where gfx_status's icon goes, for a picture in its place (the cover on the
+ * power-off screen): the classic card keeps it above its title, lower. */
+#define CLASSIC_ART_H 220
+void gfx_status_art(int *x, int *y, int *w, int *h)
+{
+	*x = UI_SIDE + 12;
+	*w = SCREEN_W - 2 * UI_SIDE - 24;
+	if (gfx_theme == LOOK_CLASSIC)
+		*y = UI_HEADER_H + 4 + 16, *h = CLASSIC_ART_H - 40;   /* clear of the title */
+	else
+		*y = UI_HEADER_H + 12, *h = UI_STATUS_TILE_H - 24;
+}
+
 int gfx_status(const char *header, int icon, const char *title, const char **lines, int n)
 {
 	int y = UI_HEADER_H + UI_STATUS_TILE_H + 34, i;
@@ -749,7 +762,7 @@ int gfx_status(const char *header, int icon, const char *title, const char **lin
 	gfx_fill(0, 0, SCREEN_W, SCREEN_H, 255);
 	gfx_header(header);
 	if (gfx_theme == LOOK_CLASSIC) {           /* classic: one gray card, the icon, title and lines in it */
-		int top = UI_HEADER_H + 4, ih = 220, h = ih + UI_TITLE_PX + 26 + n * (UI_ROW_PX + 10) + 20;
+		int top = UI_HEADER_H + 4, ih = CLASSIC_ART_H, h = ih + UI_TITLE_PX + 26 + n * (UI_ROW_PX + 10) + 20;
 		gfx_shape(UI_SIDE, top, SCREEN_W - 2 * UI_SIDE, h, UI_TILE_R, UI_TILE_GRAY);
 		if (icon >= 0)
 			gfx_icon(icon, SCREEN_W / 2, top + ih / 2 + 10);

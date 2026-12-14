@@ -96,6 +96,7 @@ enum icon { ICON_USB, ICON_BOOKS, ICON_POWER, ICON_WIFI };
 void gfx_icon(int kind, int cx, int cy);
 /* Header, grey tile with an icon (icon < 0: empty), bold title, lines; y below. */
 int gfx_status(const char *header, int icon, const char *title, const char **lines, int n);
+void gfx_status_art(int *x, int *y, int *w, int *h);   /* the icon's box, for a picture */
 int menu_run_w(const char *title, const char **items, int n, int sel, int *key, int w);
 /* Number picker: left/right +-1, up/down +-big. The number, or -1 with *key. */
 int pick_number(const char *title, const char *fmt, int v, int min, int max, int big, int *key);

@@ -550,7 +550,8 @@ void lib_forget(const char *name)
 	static const int sizes[][2] = {            /* the boxes lib_cover() is called with */
 		{ SCREEN_W, SCREEN_H },
 		{ UI_HOME_COVER_W, UI_HOME_COVER_H },   /* Home, classic and Codex */
-		{ SCREEN_W - 2 * UI_SIDE - 24, UI_STATUS_TILE_H - 24 },
+		{ SCREEN_W - 2 * UI_SIDE - 24, UI_STATUS_TILE_H - 24 },   /* power off */
+		{ SCREEN_W - 2 * UI_SIDE - 24, 220 - 40 },   /* power off, classic (gfx_status_art) */
 		{ SCREEN_W, 4 * SCREEN_W },            /* lib_cover_top() across the screen */
 	};
 	char path[512];

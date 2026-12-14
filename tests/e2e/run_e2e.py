@@ -804,6 +804,15 @@ class Sistema(E2E):
         self.assertEqual(s.close(), 0)
         self.assert_golden(s.frame()[0], "spento")
 
+    def test_spegnimento_copertina_in_ogni_tema(self):
+        """Spento con un libro aperto: la copertina sta sopra il titolo, in ogni tema"""
+        for theme, name in ((0, "spento_classico"), (1, "spento_tattico"), (2, "spento_codex")):
+            s = self.session(prepare=lambda s, t=theme: s.write(".lectio/settings", "theme %d\n" % t))
+            s.press("ee")                      # a book open: its cover on the power-off screen
+            s.press("q")
+            self.assertEqual(s.close(), 0)
+            self.assert_golden(s.frame()[0], name, ignore=[TACTICAL_TIME] if theme == 1 else ())
+
     def test_lingua_italiana(self):
         """Scegliendo l'italiano nelle Impostazioni, le schermate si traducono"""
         s = self.session()
