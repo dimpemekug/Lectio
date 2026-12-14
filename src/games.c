@@ -70,7 +70,10 @@ static int end_screen(const char *title, const char *sub)
 	int k;
 
 	gfx_fill(0, 0, SCREEN_W, SCREEN_H, 255);
-	center_text(SCREEN_H / 2 - END_PX, END_PX, 1, title);
+	if (TACTICAL)                             /* tactical: the result on a plate */
+		gfx_plate(-1, SCREEN_H / 2 - END_PX - END_PX / 2 - 14, END_PX / 2 + 4, title, 3);
+	else
+		center_text(SCREEN_H / 2 - END_PX, END_PX, 1, title);
 	if (sub)
 		center_text(SCREEN_H / 2 + GAME_STATUS_PX, GAME_STATUS_PX, 0, sub);
 	center_text(SCREEN_H - 3 * GAME_STATUS_PX, GAME_STATUS_PX, 0, "Select: new game     Back: books");

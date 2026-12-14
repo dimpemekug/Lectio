@@ -48,3 +48,22 @@ long long clock_restore_to(long long now, long long saved)
 {
 	return clock_valid(saved) && now < saved ? saved : 0;
 }
+
+int clock_day_label(int wday, int mday, int mon, int italian, char *out, size_t n)
+{
+	static const char *days[2][7] = {
+		{ "SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT" },
+		{ "DOM", "LUN", "MAR", "MER", "GIO", "VEN", "SAB" },
+	};
+	static const char *months[2][12] = {
+		{ "JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC" },
+		{ "GEN", "FEB", "MAR", "APR", "MAG", "GIU", "LUG", "AGO", "SET", "OTT", "NOV", "DIC" },
+	};
+	int w;
+
+	italian = !!italian;
+	if (wday < 0 || wday > 6 || mon < 0 || mon > 11 || mday < 1 || mday > 31 || !n)
+		return -1;
+	w = snprintf(out, n, "%s %d %s", days[italian][wday], mday, months[italian][mon]);
+	return w < 0 || (size_t)w >= n ? -1 : 0;
+}

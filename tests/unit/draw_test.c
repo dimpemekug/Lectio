@@ -236,6 +236,139 @@ static void quota_di_grigio(void)
 	CHECK_EQ_INT(gfx_gray_share(screen, box), 100);
 }
 
+/* Tactical theme: cut corners instead of round ones. */
+static void angoli_tagliati(void)
+{
+	clear(255);
+	gfx_cut(100, 100, 40, 20, 6, 6, 0);
+	CHECK(PX(100, 100) == 255 && PX(105, 100) == 255 && PX(106, 100) == 0);   /* top-left cut */
+	CHECK(PX(100, 106) == 0 && PX(100, 105) == 255);
+	CHECK(PX(139, 100) == 0 && PX(100, 119) == 0);                           /* the other two stay */
+	CHECK(PX(139, 119) == 255 && PX(133, 119) == 0 && PX(134, 119) == 255);  /* bottom-right cut */
+	CHECK_EQ_INT(count(0), 40 * 20 - 2 * (6 * 7 / 2));
+}
+
+static void misura_del_taglio(void)
+{
+	CHECK_EQ_INT(gfx_cut_size(16, 300, 60), 10);
+	CHECK_EQ_INT(gfx_cut_size(2, 300, 60), 4);            /* never too small to see */
+	CHECK_EQ_INT(gfx_cut_size(40, 300, 60), 14);          /* nor too big */
+	CHECK_EQ_INT(gfx_cut_size(40, 300, 10), 5);           /* at most half the box */
+}
+
+static void forma_secondo_il_tema(void)
+{
+	long round_px, cut_px;
+
+	gfx_theme = 0;
+	clear(255);
+	gfx_shape(50, 50, 100, 40, 16, 0);
+	round_px = count(0);
+	CHECK(PX(50, 50) == 255 && PX(149, 50) == 255);       /* round: four corners empty */
+	gfx_theme = 1;
+	clear(255);
+	gfx_shape(50, 50, 100, 40, 16, 0);
+	cut_px = count(0);
+	CHECK(PX(50, 50) == 255 && PX(149, 50) == 0);         /* cut: only two */
+	CHECK(PX(50, 89) == 0 && PX(149, 89) == 255);
+	CHECK(round_px != cut_px);
+	clear(255);
+	gfx_shape_box(50, 50, 100, 40, 16, 3, 0, 255);
+	CHECK(PX(100, 51) == 0 && PX(100, 70) == 255);        /* a frame, white inside */
+	gfx_theme = 0;
+}
+
+static void barra_a_celle(void)
+{
+	int x, cells = 0;
+
+	gfx_theme = 1;
+	clear(255);
+	gfx_progress(0, 0, 208, 50);                          /* 200 px inside: 100 px of cells */
+	for (x = 4; x < 200; x++)                          /* not the right side of the frame */
+		cells += PX(x, 6) == 0 && PX(x - 1, 6) == 255;
+	CHECK_EQ_INT(cells, 10);
+	CHECK(PX(0, 0) == 0 && PX(207, 13) == 0);             /* square frame */
+	clear(255);
+	gfx_progress(0, 0, 208, 0);
+	CHECK(PX(6, 6) == 255);
+	gfx_theme = 0;
+}
+
+static void forme_codex(void)
+{
+	gfx_theme = LOOK_CODEX;
+	clear(255);
+	gfx_shape(50, 50, 100, 40, 16, 0);
+	CHECK(PX(50, 50) == 0 && PX(149, 89) == 0);           /* square: no corner empty */
+	CHECK(count(0) == 100 * 40);
+	clear(255);
+	gfx_shape_box(50, 50, 100, 40, 0, 3, 0, 255);
+	CHECK(PX(50, 50) == 0 && PX(52, 52) == 255);          /* a rule, a gap, */
+	CHECK(PX(55, 70) == 0 && PX(57, 70) == 255);          /* a hairline inside */
+	CHECK(PX(100, 70) == 255);
+	gfx_theme = 0;
+}
+
+static void barra_codex(void)
+{
+	gfx_theme = LOOK_CODEX;
+	clear(255);
+	gfx_progress(0, 0, 200, 50);
+	CHECK(PX(150, 6) == 0 && PX(150, 4) == 255);          /* the hairline still to read */
+	CHECK(PX(50, 4) == 0 && PX(50, 8) == 0);              /* the part read: a bar */
+	CHECK(PX(0, 2) == 0 && PX(199, 2) == 0);              /* ticks at both ends */
+	gfx_theme = 0;
+}
+
+static void angoli_a_mirino(void)
+{
+	clear(255);
+	gfx_brackets(100, 100, 200, 100, 30, 3, 0);
+	CHECK(PX(100, 100) == 0 && PX(129, 100) == 0 && PX(130, 100) == 255);
+	CHECK(PX(299, 199) == 0 && PX(299, 170) == 0 && PX(299, 169) == 255);
+	CHECK(PX(200, 100) == 255 && PX(100, 150) == 255);    /* the sides stay open */
+	CHECK(count(0) == 4 * (30 * 3 + 3 * 30 - 3 * 3));
+}
+
+static void celle(void)
+{
+	clear(255);
+	gfx_cells(10, 10, 5, 50, 0);                          /* 2.5 cells: 3 */
+	CHECK(PX(10 + 2 * 9, 15) == 0 && PX(10 + 3 * 9, 15) == 255);
+	clear(255);
+	gfx_cells(10, 10, 5, 1, 0);                           /* begun: one */
+	CHECK(PX(12, 15) == 0 && PX(21, 15) == 255);
+	clear(255);
+	gfx_cells(10, 10, 5, 0, 0);                           /* not begun: only the frame */
+	CHECK(PX(12, 15) == 255 && PX(8, 15) == 0);
+	clear(255);
+	gfx_cells(10, 10, 5, 140, 0);                         /* past 100: all five */
+	CHECK(PX(10 + 4 * 9 + 4, 15) == 0);
+}
+
+static void sigle_di_sezione(void)
+{
+	CHECK_EQ_STR(gfx_section_code("Library"), "LIB");
+	CHECK_EQ_STR(gfx_section_code("Settings"), "SYS");
+	CHECK_EQ_STR(gfx_section_code("Choose a network"), "NET");
+	CHECK(gfx_section_code("Lectio") == NULL);
+	CHECK(gfx_section_code("Pride and Prejudice") == NULL);
+	CHECK(gfx_section_code(NULL) == NULL);
+}
+
+static void barra_arrotondata(void)
+{
+	clear(255);
+	gfx_meter(10, 10, 110, 10, 50, 0, 255);
+	CHECK(PX(10, 10) == 255);                             /* rounded: the corner is empty */
+	CHECK(PX(60, 15) == 0 && PX(100, 15) == 255);         /* half of it read */
+	CHECK(PX(110, 10) == 0);                              /* the frame goes on */
+	clear(255);
+	gfx_meter(10, 10, 110, 10, 0, 0, 255);
+	CHECK(PX(20, 15) == 255 && PX(20, 10) == 0);          /* nothing read: only the frame */
+}
+
 int main(void)
 {
 	puts("draw_test");
@@ -255,5 +388,15 @@ int main(void)
 	    notte_in_un_passaggio);
 	RUN("La zona cambiata è il rettangolo più piccolo che contiene ogni differenza", zona_cambiata);
 	RUN("La quota di grigio conta solo i grigi medi, non bianco, nero e grigio chiaro", quota_di_grigio);
+	RUN("Il taglio a 45 gradi svuota solo gli angoli in alto a sinistra e in basso a destra", angoli_tagliati);
+	RUN("Il taglio che sostituisce un raggio resta tra 4 e 14 pixel e entro metà del riquadro", misura_del_taglio);
+	RUN("Le forme sono arrotondate nel tema classico e tagliate in quello tattico", forma_secondo_il_tema);
+	RUN("Nel tema tattico la barra si riempie a celle in una cornice quadrata", barra_a_celle);
+	RUN("Nel tema Codex le forme sono squadrate e le cornici doppie", forme_codex);
+	RUN("Gli angoli a mirino disegnano solo i quattro angoli", angoli_a_mirino);
+	RUN("La barra a celle arrotonda alla cella più vicina e un libro iniziato ne mostra una", celle);
+	RUN("Le sezioni hanno la loro sigla, le altre schermate nessuna", sigle_di_sezione);
+	RUN("La barra arrotondata del classico si riempie fin dove si è letto", barra_arrotondata);
+	RUN("Nel tema Codex la barra è un filetto con la parte letta più spessa", barra_codex);
 	return test_summary("draw_test");
 }

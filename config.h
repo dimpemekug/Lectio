@@ -69,9 +69,9 @@
 #define UI_TAB_H            46
 #define UI_TILE_R           20     /* home cover tile */
 #define UI_TILE_GRAY        222
-#define UI_HOME_TILE_H      330
+#define UI_HOME_COVER_W     150    /* the cover on Home, classic and Codex */
+#define UI_HOME_COVER_H     220
 #define UI_STATUS_TILE_H    330     /* USB, power off, preparing covers */
-#define UI_PILL_H           44     /* home menu entry */
 #define UI_POPUP_R          18
 #define UI_POPUP_PAD        24
 #define UI_FRAME            2

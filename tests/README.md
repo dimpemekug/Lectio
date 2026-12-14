@@ -23,19 +23,19 @@ tests/
 │   └── stubs.c/.h    tr() in inglese e un log che conta soltanto
 ├── unit/             un file per area
 │   ├── pos_test.c        src/pos.c       posizioni e file per libro
-│   ├── settings_test.c   src/settings.c  file delle impostazioni, chiave di impaginazione
+│   ├── settings_test.c   src/settings.c  file delle impostazioni (tema compreso), chiave di impaginazione
 │   ├── games_test.c      sudoku, dama, scacchi (regole, IA, salvataggi)
 │   ├── library_test.c    src/libmeta.c   formati, copertina dell'OPF, ordinamenti, gruppi, cartelle
 │   ├── bookcalc_test.c   src/bookcalc.c  pagine, percentuali, tempo rimasto, conteggi, segnalibri
-│   ├── draw_test.c       src/draw.c      forme, ritagli, retino, inversione, modalità notte
+│   ├── draw_test.c       src/draw.c      forme, ritagli, retino, inversione, modalità notte, angoli tagliati e barra a celle del tema tattico
 │   ├── keys_test.c       src/keys.c      codici dei tasti, filtro delle ripetizioni (frecce più rapide)
 │   ├── refresh_test.c    src/refresh.c   refresh solo di ciò che è cambiato, con un pannello finto
 │   ├── meminfo_test.c    src/meminfo.c   memoria libera e uso di Lectio per il log
 │   ├── notes_test.c      src/notes.c     ordine dei link, ritorno, parole, evidenziazioni, ritagli
-│   ├── lang_test.c       src/lang.c      tabella italiana e tr()
+│   ├── lang_test.c       src/lang.c      tabella italiana, tr(), maiuscole con gli accenti
 │   ├── cpuboost_test.c   src/cpuboost.c  CPU al massimo dopo un tasto, minimo di nuovo dopo la pausa, riallineamento dopo il risveglio
 │   ├── suspend_test.c    src/suspend.c   modi di sospensione, segno su disco, messaggi del kernel dell'ultima sospensione
-│   ├── clock_test.c      src/clock.c     ore vere, fuso POSIX dal browser (ora legale), ripristino dell'ultima ora
+│   ├── clock_test.c      src/clock.c     ore vere, fuso POSIX dal browser (ora legale), ripristino dell'ultima ora, giorno della Home tattica
 │   ├── kindle_bookmarks_test.py  scripts/kindle_bookmarks.py  segnalibri del Kindle originale: ritagli, MOBI (PalmDOC), posto nell'EPUB
 │   ├── flash_test.sh     scripts/flash.sh  scritture permesse prima del ripristino USB provato
 │   ├── httpd_test.c      src/httpd.c     richieste, nomi sicuri, multipart a pezzi; pagina, caricamento,
@@ -190,3 +190,23 @@ Dopo un'installazione (`make release`, INSTALL.md), con un libro lungo e uno PDF
     log dice `clock: set by a browser to …` e la Home/i ritagli hanno la data giusta. Spegnere
     e riaccendere: la data resta (RTC). Un segnalibro nuovo in `I miei ritagli.txt` ha la data
     e l'ora del telefono.
+16. **Tema tattico**: Impostazioni → Tema → Tattico cambia subito tutte le schermate.
+    L'intestazione è chiara, con la sigla della sezione (LIB, SYS…), l'ora quando
+    l'orologio è impostato e la batteria a celle. Sulla Home la copertina va da bordo a
+    bordo con gli angoli a mirino, sotto c'è la riga libri / iniziati / finiti; senza libri
+    la griglia di punti col mirino. In Libreria i libri iniziati hanno la barra a celle. Nelle
+    Impostazioni il valore scelto è in un riquadro e il pannello sotto spiega la voce. Lo
+    screensaver «Logo Lectio» mostra il libro in lettura. Sul pannello vero: nessun ghosting
+    dopo i menu, la griglia si legge pulita, l'ora resta giusta dopo il riposo, il bianco su
+    nero dello screensaver resta netto. Tornando a Classico tutto è come prima.
+17. **Tema Codex** (predefinito): dopo l'aggiornamento, chi non aveva mai scelto un tema
+    vede il Codex; chi aveva scelto Classico o Tattico lo ritrova. Sul pannello vero: il
+    Times e il corsivo si leggono bene anche piccoli, i puntini dell'indice non sfarfallano
+    quando si sposta il nastro (si ridisegnano solo nastro e parole), la copertina nel
+    frontespizio è nitida, lo screensaver «Logo Lectio» è un frontespizio con il fiorone ❦.
+18. **Tema classico**: Impostazioni → Tema → Classico. La Home ha la scheda grigia con
+    copertina, titolo, autore e barra, sotto le voci in pillola con le icone; i tasti in
+    basso sono pillole grigie e quella di OK è nera. Sul pannello vero: l'ombra dei menu e il
+    filetto grigio dell'intestazione si leggono come grigi puliti (senza retino rumoroso), le
+    pillole dei valori nelle Impostazioni restano leggibili, lo screensaver «Logo Lectio»
+    mostra il cerchio nero col libro e la scheda del libro in lettura.

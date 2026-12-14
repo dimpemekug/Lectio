@@ -164,6 +164,7 @@ void settings_load(void)
 		fclose(f);
 	}
 	settings_parse(&set, buf);
+	gfx_theme = set.theme;
 }
 
 void settings_save(void)
@@ -492,11 +493,11 @@ static void screensaver(void)
 		shown = stock_saver();             /* away from a book: Amazon's pictures */
 	for (i = 0; i < (int)(sizeof files / sizeof *files) && !shown && set.saver != SAVER_LOGO; i++)
 		shown = saver_image(files[i]);
-	if (!shown) {
-		gfx_text_bold((SCREEN_W - gfx_text_w("Lectio", 72)) / 2, SCREEN_H / 2, 72, 0, "Lectio");
-		/* without deep sleep any key wakes it; from suspend only the power key */
-		const char *wake = suspend_state(set.deep_sleep) ? "Press power to wake" : "Press any key to wake";
-		gfx_text((SCREEN_W - gfx_text_w(tr(wake), 22)) / 2, SCREEN_H / 2 + 60, 22, 0, wake);
+	if (!shown) {                          /* without deep sleep any key wakes it; from suspend only power */
+		char title[128];
+		int pct = browse_reading(title, sizeof title);
+		gfx_logo_screen(suspend_state(set.deep_sleep) ? "Press power to wake" : "Press any key to wake",
+		                pct >= 0 ? title : NULL, pct);
 	}
 	disp_flush(1);
 	settle();                              /* let the panel finish before the CPU sleeps */

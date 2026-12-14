@@ -114,6 +114,44 @@ static void lingua_sconosciuta(void)
 	CHECK_EQ_STR(tr("Games"), "Games");
 }
 
+static void maiuscole(void)
+{
+	char out[64];
+
+	lang_upper("Wi-Fi transfer 2", out, sizeof out);
+	CHECK_EQ_STR(out, "WI-FI TRANSFER 2");
+	lang_upper("Modalità città è perché", out, sizeof out);
+	CHECK_EQ_STR(out, "MODALITÀ CITTÀ È PERCHÉ");
+	lang_upper("a\xc3\xb7" "b", out, sizeof out);             /* the division sign stays */
+	CHECK_EQ_STR(out, "A\xc3\xb7" "B");
+	lang_upper("\xe2\x80\x99" "s", out, sizeof out);         /* other UTF-8 as it is */
+	CHECK_EQ_STR(out, "\xe2\x80\x99S");
+}
+
+static void maiuscole_tagliate(void)
+{
+	char out[4];
+
+	lang_upper("abcdef", out, sizeof out);
+	CHECK_EQ_STR(out, "ABC");
+	lang_upper("aèè", out, sizeof out);                     /* never half of a letter */
+	CHECK_EQ_STR(out, "AÈ");
+	lang_upper("x", out, 1);
+	CHECK_EQ_STR(out, "");
+}
+
+static void nomi_dei_temi(void)
+{
+	lang_use("it");
+	CHECK_EQ_STR(tr("Theme"), "Tema");
+	CHECK_EQ_STR(tr("Classic"), "Classico");
+	CHECK_EQ_STR(tr("Tactical"), "Tattico");
+	CHECK_EQ_STR(tr("Codex"), "Codex");
+	CHECK_EQ_STR(tr("Now reading"), "In lettura");
+	CHECK_EQ_STR(tr("by %s"), "di %s");
+	lang_use("en");
+}
+
 int main(void)
 {
 	puts("lang_test");
@@ -125,5 +163,8 @@ int main(void)
 	RUN("«Etichetta: valore» si traduce parte per parte", etichetta_e_valore);
 	RUN("Libreria vuota e salvaschermo dicono in italiano cosa fare", libreria_vuota_e_risveglio);
 	RUN("Una lingua sconosciuta lascia l'inglese", lingua_sconosciuta);
+	RUN("Le maiuscole tengono gli accenti italiani e il resto dell'UTF-8", maiuscole);
+	RUN("Le maiuscole si fermano alla fine del buffer senza spezzare una lettera", maiuscole_tagliate);
+	RUN("Il tema e i suoi nomi sono tradotti", nomi_dei_temi);
 	return test_summary("lang_test");
 }

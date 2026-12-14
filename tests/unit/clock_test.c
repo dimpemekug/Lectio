@@ -75,6 +75,28 @@ static void ora_salvata(void)
 	CHECK(clock_restore_to(1205143, 1205000) == 0);              /* a 1970 time is no help */
 }
 
+static void giorno_della_home(void)
+{
+	char out[32];
+
+	CHECK(clock_day_label(0, 13, 11, 0, out, sizeof out) == 0);
+	CHECK_EQ_STR(out, "SUN 13 DEC");
+	CHECK(clock_day_label(0, 13, 11, 1, out, sizeof out) == 0);
+	CHECK_EQ_STR(out, "DOM 13 DIC");
+	CHECK(clock_day_label(4, 1, 0, 1, out, sizeof out) == 0);
+	CHECK_EQ_STR(out, "GIO 1 GEN");
+}
+
+static void giorno_impossibile(void)
+{
+	char out[32];
+
+	CHECK(clock_day_label(7, 1, 0, 0, out, sizeof out) == -1);
+	CHECK(clock_day_label(0, 1, 12, 0, out, sizeof out) == -1);
+	CHECK(clock_day_label(0, 0, 0, 0, out, sizeof out) == -1);
+	CHECK(clock_day_label(0, 13, 11, 0, out, 6) == -1);   /* "SUN 13 DEC" does not fit */
+}
+
 int main(void)
 {
 	puts("clock_test");
@@ -83,5 +105,7 @@ int main(void)
 	RUN("Londra, New York, l'India e l'emisfero sud hanno il loro fuso", altri_fusi);
 	RUN("Scostamenti impossibili o spazio troppo piccolo sono rifiutati", fusi_impossibili);
 	RUN("All'avvio si torna all'ultima ora salvata solo se l'orologio è indietro", ora_salvata);
+	RUN("Il giorno della Home è in maiuscolo, in inglese o in italiano", giorno_della_home);
+	RUN("Un giorno fuori intervallo o un buffer piccolo sono rifiutati", giorno_impossibile);
 	return test_summary("clock_test");
 }

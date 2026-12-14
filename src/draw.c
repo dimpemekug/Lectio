@@ -4,6 +4,8 @@
 #include <string.h>
 #include "draw.h"
 
+int gfx_theme;
+
 void gfx_fill(int x, int y, int w, int h, int gray)
 {
 	if (x < 0) w += x, x = 0;
@@ -109,12 +111,101 @@ void gfx_arrow(int cx, int y, int dir, int gray)
 		gfx_fill(cx - i, dir < 0 ? y + i : y + 6 - i, 2 * i + 1, 1, gray);
 }
 
-/* Rounded progress bar like the one on Home. */
+/* Progress bar like the one on Home: rounded, or (tactical) a square frame
+ * filled with 8-px cells, like a gauge. */
 void gfx_progress(int x, int y, int w, int pct)
 {
-	gfx_round_box(x, y, w, 14, 7, 2, 0, 255);
-	if (pct > 0)
-		gfx_round(x, y, 14 + (w - 14) * (pct > 100 ? 100 : pct) / 100, 14, 7, 0);
+	int cx, end;
+
+	if (pct > 100)
+		pct = 100;
+	if (CODEX) {                               /* a hairline, the part read a bar on it, */
+		end = x + w * (pct > 0 ? pct : 0) / 100;   /* ticks at the ends */
+		gfx_fill(x, y, w, 14, 255);
+		gfx_fill(x, y + 6, w, 1, 0);
+		gfx_fill(x, y + 2, 1, 10, 0);
+		gfx_fill(x + w - 1, y + 2, 1, 10, 0);
+		if (end > x)
+			gfx_fill(x, y + 4, end - x, 5, 0);
+		return;
+	}
+	if (!TACTICAL) {
+		gfx_round_box(x, y, w, 14, 7, 2, 0, 255);
+		if (pct > 0)
+			gfx_round(x, y, 14 + (w - 14) * pct / 100, 14, 7, 0);
+		return;
+	}
+	gfx_fill(x, y, w, 14, 255);
+	gfx_frame(x, y, w, 14, 2, 0);
+	end = x + 4 + (w - 8) * (pct > 0 ? pct : 0) / 100;
+	for (cx = x + 4; cx < end; cx += 10)
+		gfx_fill(cx, y + 4, cx + 8 < end ? 8 : end - cx, 6, 0);
+}
+
+/* Each row of the box is inset on the left while it is in the top-left cut
+ * and on the right while it is in the bottom-right one. */
+void gfx_cut(int x, int y, int w, int h, int tl, int br, int gray)
+{
+	int i;
+
+	if (tl > h - 1) tl = h - 1;
+	if (br > h - 1) br = h - 1;
+	if (tl < 0) tl = 0;
+	if (br < 0) br = 0;
+	for (i = 0; i < h; i++) {
+		int l = i < tl ? tl - i : 0, r = i > h - 1 - br ? i - (h - 1 - br) : 0;
+		if (w - l - r > 0)
+			gfx_fill(x + l, y + i, w - l - r, 1, gray);
+	}
+}
+
+/* A radius made for round corners, as a cut: a little smaller (a 45-degree
+ * cut takes more of the corner than an arc), 4..14 px, at most half the box. */
+int gfx_cut_size(int r, int w, int h)
+{
+	int c = r * 2 / 3, m = (w < h ? w : h) / 2;
+
+	c = c < 4 ? 4 : c > 14 ? 14 : c;
+	return c < m ? c : m;
+}
+
+void gfx_shape(int x, int y, int w, int h, int r, int gray)
+{
+	int c;
+
+	if (CODEX) {                               /* square, as a printed page */
+		gfx_fill(x, y, w, h, gray);
+		return;
+	}
+	if (!TACTICAL) {
+		gfx_round(x, y, w, h, r, gray);
+		return;
+	}
+	c = gfx_cut_size(r, w, h);
+	gfx_cut(x, y, w, h, c, c, gray);
+}
+
+/* The inner cut of a frame t thick: the 45-degree edge moves in by t, and
+ * along the side that is t * (sqrt 2 - 1), about t * 2 / 5. */
+void gfx_shape_box(int x, int y, int w, int h, int r, int t, int fg, int bg)
+{
+	int c, ci;
+
+	if (CODEX) {                               /* a rule, and a hairline inside a thick one */
+		gfx_fill(x, y, w, h, bg);
+		gfx_frame(x, y, w, h, t > 2 ? 2 : 1, fg);
+		if (t >= 3)
+			gfx_frame(x + 5, y + 5, w - 10, h - 10, 1, fg);
+		return;
+	}
+	if (!TACTICAL) {
+		gfx_round_box(x, y, w, h, r, t, fg, bg);
+		return;
+	}
+	c = gfx_cut_size(r, w, h);
+	ci = c - t * 3 / 5 > 0 ? c - t * 3 / 5 : 0;
+	gfx_cut(x, y, w, h, c, c, fg);
+	gfx_cut(x + t, y + t, w - 2 * t, h - 2 * t, ci, ci, bg);
 }
 
 /* Night mode: white on black. Thin light strokes on a black e-ink panel
@@ -177,4 +268,62 @@ int gfx_gray_share(const uint8_t *px, const int box[4])
 			gray += v > 40 && v < 215;
 		}
 	return all ? (int)(gray * 100 / all) : 0;
+}
+
+void gfx_brackets(int x, int y, int w, int h, int len, int t, int gray)
+{
+	if (len > w / 2)
+		len = w / 2;
+	if (len > h / 2)
+		len = h / 2;
+	gfx_fill(x, y, len, t, gray);                       /* top left */
+	gfx_fill(x, y, t, len, gray);
+	gfx_fill(x + w - len, y, len, t, gray);             /* top right */
+	gfx_fill(x + w - t, y, t, len, gray);
+	gfx_fill(x, y + h - t, len, t, gray);               /* bottom left */
+	gfx_fill(x, y + h - len, t, len, gray);
+	gfx_fill(x + w - len, y + h - t, len, t, gray);     /* bottom right */
+	gfx_fill(x + w - t, y + h - len, t, len, gray);
+}
+
+void gfx_cells(int x, int y, int n, int pct, int gray)
+{
+	int i, full;
+
+	if (pct < 0)
+		pct = 0;
+	if (pct > 100)
+		pct = 100;
+	full = (pct * n + 50) / 100;                        /* to the nearest cell */
+	if (pct > 0 && full == 0)
+		full = 1;                                       /* begun shows one */
+	gfx_frame(x - 2, y - 2, n * 9 + 3, 14, 1, gray);
+	for (i = 0; i < full && i < n; i++)
+		gfx_fill(x + i * 9, y, 8, 10, gray);
+}
+
+/* The tactical header's code for a screen, or NULL: three letters on a plate. */
+const char *gfx_section_code(const char *title)
+{
+	static const struct { const char *title, *code; } codes[] = {
+		{ "Library", "LIB" }, { "Folders", "DIR" }, { "Settings", "SYS" },
+		{ "Wi-Fi transfer", "NET" }, { "Choose a network", "NET" }, { "USB", "I/O" },
+	};
+	size_t i;
+
+	for (i = 0; title && i < sizeof codes / sizeof *codes; i++)
+		if (!strcmp(title, codes[i].title))
+			return codes[i].code;
+	return NULL;
+}
+
+void gfx_meter(int x, int y, int w, int h, int pct, int fg, int bg)
+{
+	if (pct < 0)
+		pct = 0;
+	if (pct > 100)
+		pct = 100;
+	gfx_round_box(x, y, w, h, h / 2, 2, fg, bg);
+	if (pct > 0)                                        /* at least a round end */
+		gfx_round(x, y, h + (w - h) * pct / 100, h, h / 2, fg);
 }

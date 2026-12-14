@@ -141,6 +141,39 @@ static const struct entry it[] = {
 	{ "Pages", "Pagine" },
 	/* settings */
 	{ "Library view", "Vista libreria" },
+	{ "Theme", "Tema" },
+	{ "Classic", "Classico" },
+	{ "Tactical", "Tattico" },
+	{ "Codex", "Codex" },
+	{ "Now reading", "In lettura" },
+	{ "%d books", "%d libri" },
+	{ "%d reading", "%d in lettura" },
+	{ "%d finished", "%d finiti" },
+	{ "Info", "Info" },
+	{ "The language of menus and messages. Books keep their own.", "La lingua di menu e messaggi. I libri restano nella loro." },
+	{ "The Library as a list of titles or as a grid of covers.", "La Libreria come elenco di titoli o come griglia di copertine." },
+	{ "How the screens around the books look. The pages of the books do not change.", "L'aspetto delle schermate attorno ai libri. Le pagine dei libri non cambiano." },
+	{ "The size of the text in books that reflow (not in PDFs).", "La grandezza del testo nei libri che si reimpaginano (non nei PDF)." },
+	{ "The book's own fonts, or one with or without serifs for every book.", "I caratteri del libro, oppure uno con o senza grazie per tutti i libri." },
+	{ "Lines as the book sets them, justified, or flush left.", "Le righe come le imposta il libro, giustificate o allineate a sinistra." },
+	{ "The book's own styles (CSS). Off: every book looks alike.", "Gli stili del libro (CSS). Spento: tutti i libri si somigliano." },
+	{ "The white space around the text.", "Lo spazio bianco attorno al testo." },
+	{ "The space between the lines.", "Lo spazio tra le righe." },
+	{ "How often the whole screen flashes, to clear what earlier pages left.", "Ogni quanto lo schermo lampeggia tutto, per pulire ciò che lasciano le pagine prima." },
+	{ "The line under the page: chapter, page, how far.", "La riga sotto la pagina: capitolo, pagina, avanzamento." },
+	{ "An estimate of the minutes left, in the line under the page.", "Una stima dei minuti che mancano, nella riga sotto la pagina." },
+	{ "What left and right on the 5-way do while reading: a chapter or a page.", "Cosa fanno sinistra e destra del tasto a 5 vie durante la lettura: un capitolo o una pagina." },
+	{ "White text on black.", "Testo bianco su nero." },
+	{ "What the screen shows while the Kindle sleeps.", "Cosa mostra lo schermo mentre il Kindle riposa." },
+	{ "Sleep with the CPU off: the battery lasts longer, and only the power key wakes it.", "Il riposo con la CPU spenta: la batteria dura di più e si risveglia solo con il tasto di accensione." },
+	{ "The charge, and what the battery is doing now. OK shows the details.", "La carica e cosa sta facendo la batteria ora. OK mostra i dettagli." },
+	{ "by %s", "di %s" },
+	{ "A library of your own", "Una biblioteca tutta tua" },
+	{ "%d%% read", "letto al %d%%" },
+	{ "Reader", "Lettura" },
+	{ "Display", "Schermo" },
+	{ "System", "Sistema" },
+	{ "Personal archive", "Archivio personale" },
 	{ "List", "Elenco" },
 	{ "Covers", "Copertine" },
 	{ "Typeface", "Tipo di carattere" },
@@ -406,4 +439,36 @@ const char *tr(const char *s)
 	if ((t = lookup(s)) || (t = split(s, ": ")) || (t = split(s, " - ")))
 		return t;
 	return s;
+}
+
+/* s in capitals, for the tactical theme's headers and key hints: ASCII
+ * letters, and the Latin-1 ones (à è é ì ò ù...: U+00E0..U+00FE, two bytes
+ * C3 A0..BE) to U+00C0..U+00DE, so Italian keeps its accents. The division
+ * sign U+00F7 stays. Other UTF-8 is copied as it is, never cut in half. */
+void lang_upper(const char *s, char *out, size_t n)
+{
+	size_t k = 0;
+
+	if (!n)
+		return;
+	while (*s) {
+		unsigned char c = (unsigned char)*s;
+		size_t len = c < 0x80 ? 1 : (c & 0xE0) == 0xC0 ? 2 : (c & 0xF0) == 0xE0 ? 3 : 4;
+		size_t i;
+
+		for (i = 1; i < len && s[i]; i++)
+			;
+		len = i;
+		if (k + len >= n)
+			break;
+		memcpy(out + k, s, len);
+		if (len == 1 && c >= 'a' && c <= 'z')
+			out[k] = (char)(c - 32);
+		else if (len == 2 && c == 0xC3 && (unsigned char)s[1] >= 0xA0 && (unsigned char)s[1] <= 0xBE &&
+		         (unsigned char)s[1] != 0xB7)
+			out[k + 1] = (char)((unsigned char)s[1] - 0x20);
+		k += len;
+		s += len;
+	}
+	out[k] = 0;
 }

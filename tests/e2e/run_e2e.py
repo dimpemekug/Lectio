@@ -262,7 +262,7 @@ class Avvio(E2E):
     def test_si_apre_sulla_home_con_la_libreria(self):
         """All'avvio compare la Home, senza libri iniziati"""
         s = self.session()
-        self.assert_golden(s.frame()[0], "home_iniziale")
+        self.assert_golden(s.frame()[0], "home_iniziale", ignore=[CODEX_DAY])
 
     def test_le_copertine_si_preparano_una_volta_per_libro(self):
         """Le copertine si preparano solo per i veri libri: niente ritagli né cartella system"""
@@ -365,9 +365,9 @@ class Avvio(E2E):
         s.press("e" + "ss" + "w")              # Library, rows
         s.press("m" + "s" + "b")               # options of a book, closed
         s.press("ww" + "d" + "s")              # the tabs, Title, back to the list
-        s.press("h" + "m" + "sss")             # Settings, rows
+        s.press("h" + "m" + "sss")             # Settings: the Text tab, rows
         s.press("e" + "b")                     # a setting's menu, closed
-        s.press("sse" + "se")                  # Library view: Covers
+        s.press("dd" + "ss" + "e" + "se")      # the Display tab, Library view: Covers
         s.press("h" + "e" + "dds" + "a")       # the cover grid
         panel = bytearray(b"\xff" * (W * H))
         names = s.frame_list()
@@ -752,7 +752,7 @@ class Sistema(E2E):
         """Sospensione profonda dalle Impostazioni: lo screensaver scrive mem, e il log racconta il risveglio"""
         s = self.session(prepare=lambda s: s.write(".suspend", ""))   # the PC's /sys/power/state
         s.press("m")                           # Settings
-        s.press("s" * 14 + "e")                # Deep sleep: on
+        s.press("ddd" + "e")                   # the System tab, Deep sleep: on
         self.assertIn("deep_sleep 1", s.read(".lectio/settings"))
         start = s.mark()
         s.wait_line(lambda l: l == "[refresh full]", start=start, timeout=SAVER_IDLE_S + 10)
@@ -808,14 +808,38 @@ class Sistema(E2E):
         """Scegliendo l'italiano nelle Impostazioni, le schermate si traducono"""
         s = self.session()
         s.press("m")                           # Settings
-        s.press("e" + "s" + "e")               # Language, Italiano
+        s.press("dd" + "e" + "s" + "e")        # the Display tab, Language, Italiano
         self.assertEqual((s.read(".lectio/lang") or "").strip(), "it")
         self.assert_golden(s.frame()[0], "impostazioni_italiano")
 
     def test_home_in_italiano(self):
         """Con la lingua già scelta, la Home parte in italiano"""
         s = self.session(lang="it")
-        self.assert_golden(s.frame()[0], "home_italiano")
+        self.assert_golden(s.frame()[0], "home_italiano", ignore=[CODEX_DAY])
+
+    def test_tema_codex(self):
+        """Senza impostazioni il tema è Codex; dalle Impostazioni si passa al classico"""
+        s = self.session()
+        s.press("m")                           # Settings: the Text tab
+        s.press("dd")                          # Display
+        self.assert_golden(s.frame()[0], "impostazioni_codex")
+        s.press("s" + "e")                     # Theme: the menu opens on Codex
+        self.assert_golden(s.frame()[0], "menu_tema_codex")
+        s.press("ww" + "e")                    # Classic
+        self.assertIn("theme 0", s.read(".lectio/settings"))
+        self.assert_golden(s.frame()[0], "impostazioni_classico")   # value pills, still on Theme
+
+    def test_tema_tattico(self):
+        """Il tema tattico: Home con la scheda del libro, Impostazioni a schede, ritorno al classico"""
+        s = self.session(prepare=lambda s: s.write(".lectio/settings", "theme 1\n"))
+        self.assert_golden(s.frame()[0], "home_tattico", ignore=[TACTICAL_DAY, TACTICAL_TIME])
+        s.press("m")                           # Settings: the Text tab
+        s.press("dd")                          # Display
+        self.assert_golden(s.frame()[0], "impostazioni_tattico", ignore=[TACTICAL_TIME])
+        s.press("s" + "e" + "w" + "e")         # Theme: Classic
+        self.assertIn("theme 0", s.read(".lectio/settings"))
+        s.press("h")                           # Home, classic again
+        self.assert_golden(s.frame()[0], "home_dopo_tattico")
 
     def test_impostazioni_rovinate(self):
         """Un file di impostazioni rovinato non ferma Lectio"""
@@ -823,6 +847,12 @@ class Sistema(E2E):
         s.press("ee")
         self.assertIsNotNone(s.record(".lectio/pos", EPUB))
 
+
+# the Codex Home: today's date over the title page
+CODEX_DAY = (0, 62, W, 26)
+# the tactical Home: the plate with today's date; every tactical header: the time
+TACTICAL_DAY = (0, 62, 320, 70)
+TACTICAL_TIME = (400, 0, 160, 48)
 
 # the Wi-Fi transfer screen: the address (its port changes) and the free space of the test disk
 WIFI_URL = (0, 125, W, 55)

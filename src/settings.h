@@ -18,6 +18,10 @@ enum lr_keys { LR_CHAPTER, LR_PAGE, LR_MODES };
  * in it and resets the Kindle after ~2 min (NOTES.md, Suspend); a saved 2
  * reads as off. */
 enum sleep_mode { SLEEP_OFF, SLEEP_MEM, SLEEP_MODES };
+/* how the screens around the books look: rounded and calm; a black header
+ * band, cut corners and capitals; or a book's own (serif, an index, a
+ * ribbon). Same numbers as enum gfx_look in draw.h. Codex is the default. */
+enum ui_theme { THEME_CLASSIC, THEME_TACTICAL, THEME_CODEX, THEMES };
 
 struct settings {
 	int font, margin, spacing, refresh;        /* indexes into the tables below */
@@ -32,10 +36,11 @@ struct settings {
 	int night;                                 /* white text on black */
 	int time_left;                             /* minutes left in the status bar */
 	int deep_sleep;                            /* enum sleep_mode */
+	int theme;                                 /* enum ui_theme */
 };
 
 #define SET_DEFAULTS { SET_FONT_DEFAULT, 1, 0, SET_REFRESH_DEFAULT, 1, SORT_RECENT, SAVER_COVER, \
-                       FACE_BOOK, ALIGN_BOOK, 1, VIEW_LIST, 0, LR_CHAPTER, 0, 1, 0 }
+                       FACE_BOOK, ALIGN_BOOK, 1, VIEW_LIST, 0, LR_CHAPTER, 0, 1, 0, THEME_CODEX }
 
 extern struct settings set;
 extern const int set_font_px[SET_FONTS];

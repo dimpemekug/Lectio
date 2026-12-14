@@ -74,6 +74,21 @@ int gfx_text_w_bold(const char *s, int px);
 void gfx_text_fit_bold(int x, int baseline, int px, int gray, const char *s, int maxw);
 void gfx_battery(int x_right, int cy);
 void gfx_header(const char *title);
+/* Bold capitals spaced by track px (tactical theme); gfx_caps returns the width drawn. */
+int gfx_caps_w(const char *s, int px, int track);
+int gfx_caps(int x, int baseline, int px, int gray, const char *s, int maxw, int track);
+void gfx_logo_screen(const char *wake, const char *title, int pct);   /* title, pct: the book being read, or NULL, -1 */
+/* Codex pieces: Times Italic, the ribbon that marks a choice, the fleuron, an
+ * index's dotted leader. gfx_select marks a chosen row in any theme and
+ * returns the colour for its text. */
+int gfx_text_w_italic(const char *s, int px);
+void gfx_text_fit_italic(int x, int baseline, int px, int gray, const char *s, int maxw);
+void gfx_ribbon(int x, int y, int h, int gray);
+void gfx_fleuron(int cx, int cy, int px, int gray);
+void gfx_leader(int x0, int x1, int y, int gray);
+int gfx_select(int x, int y, int w, int h, int r);
+int gfx_pill_label(int x_right, int cy, const char *s, int on_black);   /* classic: a value in a pill */
+int gfx_plate(int x, int y, int px, const char *s, int track);   /* tactical label; x < 0: centred */        /* the sleep screen without a picture */
 void gfx_hints(const char *back, const char *center, const char *menu, const char *home);
 void gfx_row(int x, int y, int w, int h, const char *title, const char *sub, const char *note, int selected);
 int gfx_info(const char *title, const char **lines, int n);   /* any key closes; returns it */
@@ -98,6 +113,7 @@ int lib_grid_per_page(void);
 void lib_forget(const char *name);             /* cover, position, bookmarks... of a deleted book */
 const char *lib_last_read(void);               /* most recently read book, or NULL */
 int lib_cover(const char *name, int x, int y, int w, int h);   /* book's first page fitted in the box */
+int lib_cover_top(const char *name, int x, int y, int w, int h);   /* as wide as the box, its top part */
 int battery_read(int *pct, int *mah, int *ma); /* -1 if there is no gas gauge */
 
 /* browse.c: the screens around the books */
@@ -109,6 +125,7 @@ int folders_run(void);
 void browse_rescan(void);                      /* after USB: the books changed */
 void browse_start(void);                       /* at start: the last scan's books, checked after Home */
 int browse_count(void);                        /* books on the drive */
+int browse_reading(char *title, size_t n);     /* the book read last: its title, how far (-1: none) */
 
 /* transfer.c: Home -> Wi-Fi transfer; returns SCR_HOME, SCR_POWER or SCR_USB */
 int transfer_run(void);

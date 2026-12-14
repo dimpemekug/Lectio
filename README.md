@@ -20,11 +20,8 @@ project: a new interface, a richer reader, Italian and English, and a simulator 
 See **[Credits](#credits)**.
 
 <p align="center">
-  <img src="docs/screenshots/home.png" width="250" alt="Home">
-  &nbsp;
-  <img src="docs/screenshots/library.png" width="250" alt="Library">
-  &nbsp;
-  <img src="docs/screenshots/reader.png" width="250" alt="Reading">
+  <img src="docs/screenshots/themes-home.png" width="820" alt="Home in the three themes: Codex, Classic and Tactical">
+  <br><sub>Home in the three themes: <b>Codex</b> (the default), <b>Classic</b> and <b>Tactical</b></sub>
 </p>
 
 ---
@@ -33,7 +30,7 @@ See **[Credits](#credits)**.
 
 | | |
 |---|---|
-| 🏠 **Home** | The book you are reading in a large cover tile, with its progress. Continue reading, Library, Folders, Wi-Fi transfer, Games, Settings. |
+| 🏠 **Home** | The book you are reading with its cover, author and progress; then Continue reading, Library, Folders, Wi-Fi transfer, Games, Settings, each with its icon. |
 | 📚 **Library** | Recent, Title and Author tabs, list or covers, letter and author groups, a progress bar on every book you started. |
 | 📖 **Reader** | EPUB, MOBI, FB2 and TXT reflowed; PDF fitted to the screen. Powered by [MuPDF](https://mupdf.com). |
 | ✍️ **Text** | Font size, typeface, alignment, margins, line spacing, the book's own style on or off. |
@@ -42,7 +39,8 @@ See **[Credits](#credits)**.
 | 📁 **Folders** | Every file on the drive, with its size; delete files and folders (never `lectio-flash`, which holds the backup). |
 | ⏱️ **Status bar** | Chapter, page / total, percentage, and the time left at your own reading speed. |
 | 🌙 **Night mode** | White on black, tuned to stay readable on e-ink. |
-| 🛌 **Sleep screen** | The cover of the book you are reading, or the Kindle's own sleep pictures elsewhere. |
+| 🎨 **Themes** | Three looks for everything around the books, chosen in Settings: *Codex*, the default, *Classic* and *Tactical*. See **[Themes](#themes)**. |
+| 🛌 **Sleep screen** | The cover of the book you are reading, the Kindle's own sleep pictures, a picture of your own, or the Lectio logo drawn in the theme you use, with the book you are reading. |
 | 🔌 **USB drive** | Plug into any computer and copy books on. |
 | 📶 **Wi-Fi transfer** | Choose your network on the Kindle and type its password on the on-screen keyboard, then open the address it shows in a browser on your phone or computer and type the PIN on the Kindle's screen: send books (choose them or drop them on the page), download them, delete them. Wi-Fi is on only on that screen. |
 | 🎮 **Games** | Sudoku, Checkers, and Chess with its strength set by Elo. |
@@ -87,8 +85,33 @@ folder, so you can see it and back it up from your computer.
 </table>
 
 <sub>Made with the PC build, which draws exactly what the Kindle draws: `scripts/screenshots.py`
-makes them all again (the browser pictures with `--serve`). The books are public-domain editions
+makes them all again, the pictures of the themes side by side included (the browser pictures
+with `--serve`). The books are public-domain editions
 from [Standard Ebooks](https://standardebooks.org); the Wi-Fi networks and the address are made up.</sub>
+
+## Themes
+
+Settings → Display → Theme. The theme changes everything around the books: Home, the Library,
+Settings, menus, the USB and Wi-Fi screens and the Lectio logo on the sleep screen. The pages of
+the books and the game boards stay the same. Settings are in four tabs in every theme.
+
+**Codex**, the default: Lectio's own look, a book's. Every text in Times; Home is a title page,
+the cover in a ruled frame and an index with dotted leaders to how far you are; a black bookmark
+ribbon marks the choice, set in italic; menus and panels are pages in a double rule.
+
+<p align="center"><img src="docs/screenshots/theme-codex.png" width="820" alt="Codex theme: Home, Library, Settings, sleep screen"></p>
+
+**Classic**, rounded and calm: Home is a gray card with the cover and the book you are reading,
+then pills with icons; rounded progress bars in the Library; in Settings each value in a pill;
+popups with a shadow.
+
+<p align="center"><img src="docs/screenshots/theme-classic.png" width="820" alt="Classic theme: Home, Library, Settings, sleep screen"></p>
+
+**Tactical**, a field device: a header with the section's code and the time, spaced capitals,
+corners cut at 45 degrees; the cover across Home in the corners of a sight, with the day; gauges
+in cells; under Settings a note on what each setting does.
+
+<p align="center"><img src="docs/screenshots/theme-tactical.png" width="820" alt="Tactical theme: Home, Library, Settings, sleep screen"></p>
 
 ---
 
@@ -102,6 +125,8 @@ from [Standard Ebooks](https://standardebooks.org); the Wi-Fi networks and the a
 | | Left/right | Change tab (Recent, Title, Author). Up from the first row selects the tabs; centre there reverses the order. |
 | | Menu | Options of the book: information, mark as finished, remove from recents, delete. |
 | | Back | Title and Author: group by letter or author. Otherwise back to Home. |
+| **Settings** | Left/right | Change tab: Text, Reader, Display, System. |
+| | Up/down, centre | Choose a setting and change it. |
 | **Book** | Page keys, up/down | Turn pages. |
 | | Left/right | Previous / next chapter (a setting turns them into page keys). |
 | | Menu | Book menu: contents, go to %, bookmarks, time left, text, night mode, status bar, screenshot. |

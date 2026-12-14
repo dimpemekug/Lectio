@@ -12,6 +12,8 @@ pictures show (standardebooks.org, file names as downloaded):
     arthur-conan-doyle_the-adventures-of-sherlock-holmes.epub
     oscar-wilde_the-picture-of-dorian-gray.epub   h-g-wells_the-time-machine.epub
 NAME: only these pictures (home, library, wifi-pin...); all of them without.
+The pictures of the themes side by side (themes-home, theme-codex, theme-classic,
+theme-tactical) are made at the end from the pictures in the folder.
 --serve: also keep the Wi-Fi page up until Enter, for the pictures of the web
 page (wifi-page-pin.png, wifi-page.png): http://127.0.0.1/ in a browser at
 375x812, the top 750x1000 pixels at 2x, in gray. The Wi-Fi pictures need port
@@ -92,6 +94,65 @@ def write_png(path, pixels):
                 chunk(b"IDAT", zlib.compress(raw, 9)) + chunk(b"IEND", b""))
 
 
+# Pictures made of others, side by side, each screen in a dark frame like the
+# Kindle's: the same Home in the three themes, then four screens of each theme.
+COMPOSITIONS = [
+    ("themes-home", ["home", "classic-home", "tactical-home"]),
+    ("theme-codex", ["home", "library", "settings", "codex-sleep"]),
+    ("theme-classic", ["classic-home", "classic-library", "classic-settings", "classic-sleep"]),
+    ("theme-tactical", ["tactical-home", "tactical-library", "tactical-settings", "tactical-sleep"]),
+]
+BG, BEZEL, EDGE = 241, 52, 30                  # the page, the frame, its outline
+PAD, BORDER, RADIUS, GAP, MARGIN = 28, 2, 34, 40, 48
+
+
+def read_png(path):
+    """The pixels of a picture write_png made (8-bit gray, no filters)."""
+    with open(path, "rb") as f:
+        data = f.read()
+    pos, idat = 8, b""
+    while pos < len(data):
+        n = struct.unpack(">I", data[pos:pos + 4])[0]
+        kind = data[pos + 4:pos + 8]
+        if kind == b"IDAT":
+            idat += data[pos + 8:pos + 8 + n]
+        pos += 12 + n
+    raw = zlib.decompress(idat)
+    return b"".join(raw[y * (E.W + 1) + 1:(y + 1) * (E.W + 1)] for y in range(E.H))
+
+
+def rounded(rows, x, y, w, h, r, gray):
+    """A filled box with round corners into rows (bytearrays)."""
+    for i in range(h):
+        dy = r - i if i < r else i - (h - r - 1) if i >= h - r else 0
+        dx = 0
+        if dy > 0:
+            while dx < r and (r - dx) ** 2 + dy ** 2 > r * r:
+                dx += 1
+        rows[y + i][x + dx:x + w - dx] = bytes([gray]) * (w - 2 * dx)
+
+
+def compose(path, screens):
+    """Screens side by side on a light page, each in a dark rounded frame."""
+    fw, fh = E.W + 2 * PAD, E.H + 2 * PAD
+    width = 2 * MARGIN + len(screens) * fw + (len(screens) - 1) * GAP
+    height = 2 * MARGIN + fh
+    rows = [bytearray([BG]) * width for _ in range(height)]
+    for k, px in enumerate(screens):
+        x, y = MARGIN + k * (fw + GAP), MARGIN
+        rounded(rows, x, y, fw, fh, RADIUS, EDGE)
+        rounded(rows, x + BORDER, y + BORDER, fw - 2 * BORDER, fh - 2 * BORDER, RADIUS - BORDER, BEZEL)
+        for r in range(E.H):
+            rows[y + PAD + r][x + PAD:x + PAD + E.W] = px[r * E.W:(r + 1) * E.W]
+    raw = b"".join(b"\0" + bytes(r) for r in rows)
+
+    def chunk(kind, data):
+        return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data) & 0xFFFFFFFF)
+    with open(path, "wb") as f:
+        f.write(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", width, height, 8, 0, 0, 0, 0)) +
+                chunk(b"IDAT", zlib.compress(raw, 9)) + chunk(b"IEND", b""))
+
+
 def drive(books_dir, wifi=None):
     """A folder with the drive ("us") ready, for Session(reuse=...)."""
     d = tempfile.mkdtemp(prefix="lectio-shots-")
@@ -133,8 +194,11 @@ class Shots:
     def want(self, *names):
         return not self.only or bool(self.only & set(names))
 
-    def session(self, wifi=None, env=None):
+    def session(self, wifi=None, env=None, prepare=None):
         d = drive(self.books, wifi)
+        if prepare:                            # .lectio/settings to start with
+            with open(os.path.join(d, "us", ".lectio", "settings"), "w") as f:
+                f.write(prepare)
         env = dict({"LECTIO_WIFI_PORT": "0", "LECTIO_WIFI_SCAN": "scan.txt"}, **(env or {}))
         return E.Session(reuse=d, env=env)
 
@@ -193,7 +257,7 @@ def main():
         s.press("h")
         s.press("s" * 5 + "e")                 # Settings
         sh.save(s, "settings")
-        s.press("se" + "se")                   # Library view: Covers
+        s.press("dd" + "sse" + "se")           # Display tab, Library view: Covers
         s.press("h")
         s.press("se")                          # Library, as covers
         sh.save(s, "library-covers")
@@ -232,6 +296,56 @@ def main():
             print("the page: %s  PIN %s  (Enter: stop)" % (url, pin), flush=True)
             sys.stdin.readline()
         sh.done(s)
+
+    # the Codex theme, the default, has the pictures above; its sleep screen with the logo
+    if sh.want("codex-sleep"):
+        s = sh.session(prepare="sleep_screen 2\n")
+        start = s.mark()
+        s.wait_line(lambda l: l == "[refresh full]", start=start, timeout=E.SAVER_IDLE_S + 10)
+        sh.save(s, "codex-sleep")
+        sh.done(s)
+
+    # the Classic theme: Home, the Library, Settings, the sleep screen with the logo
+    if sh.want("classic-home", "classic-library", "classic-settings", "classic-sleep"):
+        s = sh.session(prepare="theme 0\nsleep_screen 2\n")
+        s.press("e")                           # Continue reading, a few pages, back Home
+        s.press("n" * 5)
+        s.press("b")
+        sh.save(s, "classic-home")
+        s.press("s" + "e")                     # Library
+        sh.save(s, "classic-library")
+        s.press("h")
+        s.press("m")                           # Settings: the Text tab
+        sh.save(s, "classic-settings")
+        s.press("h")
+        start = s.mark()                       # the sleep screen: the classic logo
+        s.wait_line(lambda l: l == "[refresh full]", start=start, timeout=E.SAVER_IDLE_S + 10)
+        sh.save(s, "classic-sleep")
+        sh.done(s)
+
+    # the Tactical theme: Home, Settings in tabs, the Library, the sleep screen with the logo
+    if sh.want("tactical-home", "tactical-settings", "tactical-library", "tactical-sleep"):
+        s = sh.session(prepare="theme 1\nsleep_screen 2\n")
+        s.press("e")                           # Continue reading, a few pages, back Home
+        s.press("n" * 5)
+        s.press("b")
+        sh.save(s, "tactical-home")
+        s.press("s" + "e")                     # Library
+        sh.save(s, "tactical-library")
+        s.press("h")
+        s.press("s" * 5 + "e")                 # Settings: Text, then Display
+        s.press("dd")
+        sh.save(s, "tactical-settings")
+        s.press("h")
+        start = s.mark()                       # the sleep screen: the tactical logo
+        s.wait_line(lambda l: l == "[refresh full]", start=start, timeout=E.SAVER_IDLE_S + 10)
+        sh.save(s, "tactical-sleep")
+        sh.done(s)
+
+    for name, parts in COMPOSITIONS:            # the themes side by side, from the pictures in OUT
+        if sh.want(name, *parts) and all(os.path.exists(os.path.join(OUT, p + ".png")) for p in parts):
+            compose(os.path.join(OUT, name + ".png"), [read_png(os.path.join(OUT, p + ".png")) for p in parts])
+            sh.made.append(name)
 
     print("made:", " ".join(sh.made))
 

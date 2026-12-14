@@ -25,4 +25,9 @@ int tz_posix(const char *zone, int jan_west, int jul_west, int now_west, char *o
  * (saved); 0 to leave it alone. */
 long long clock_restore_to(long long now, long long saved);
 
+/* The day as the tactical Home shows it: "SUN 13 DEC" ("DOM 13 DIC" when
+ * italian), from the fields of a struct tm (wday 0 = Sunday, mon 0 =
+ * January). 0, or -1 if a field is out of range or out is too small. */
+int clock_day_label(int wday, int mday, int mon, int italian, char *out, size_t n);
+
 #endif

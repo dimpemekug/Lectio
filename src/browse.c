@@ -11,6 +11,7 @@
 #include <time.h>
 #include <sys/stat.h>
 #include "lectio.h"
+#include "clock.h"
 
 static struct book all[MAX_BOOKS], list[MAX_BOOKS], before[MAX_BOOKS];
 static int n_all, scanned, scan_gen;
@@ -119,6 +120,16 @@ static const struct book *find_book(const char *name)
 }
 
 /* Where a closing key takes us: -1 = stay on this screen. */
+int browse_reading(char *title, size_t n)
+{
+	const struct book *b = last_read[0] ? find_book(last_read) : NULL;
+
+	if (!b)
+		return -1;
+	snprintf(title, n, "%s", b->title);
+	return b->finished ? 100 : b->percent > 0 ? b->percent : 0;
+}
+
 static int after_key(int key)
 {
 	if (key == KPOWER)
@@ -254,27 +265,382 @@ static int book_options(const struct book *b)
 /* ---- Home ---------------------------------------------------------------------- */
 
 /* The cover in the home tile, kept between visits (rendering it is slow). */
-static uint8_t tile_px[(SCREEN_W - 2 * UI_SIDE - 24) * (UI_HOME_TILE_H - 24)];
+#define TH_TILE_H   380                        /* the tactical Home's picture, as wide as the screen */
+static uint8_t tile_px[SCREEN_W * TH_TILE_H];  /* the cover on Home, kept between draws */
 static char tile_name[256];
+static int tile_theme = -1;                    /* which theme the kept pixels are for */
 
-static void home_tile(const struct book *b, int x, int y, int w, int h)
+/* ---- Home, tactical theme: a picture with the day on black plates, the
+ * book you are reading on a card over its foot, then rows with icons ---- */
+
+#define TH_TILE_Y   (UI_HEADER_H - 2)
+#define TH_CARD_H   68
+#define TH_STRIP_Y  (TH_TILE_Y + TH_TILE_H + 8)   /* books, reading, finished */
+#define TH_ROWS_Y   (TH_STRIP_Y + 36)
+#define TH_ROW_H    52
+
+
+static void chevron(int cx, int cy, int fg)
 {
-	int iw = w - 24, ih = h - 24, r;
+	int k;
 
-	gfx_round(x, y, w, h, UI_TILE_R, UI_TILE_GRAY);
+	for (k = 0; k <= 6; k++) {
+		gfx_fill(cx + k, cy - 7 + k, 3, 1, fg);
+		gfx_fill(cx + k, cy + 7 - k, 3, 1, fg);
+	}
+}
+
+enum { TI_BOOK, TI_LIBRARY, TI_FOLDERS, TI_WIFI, TI_GAMES, TI_SETTINGS };
+
+/* A 24-px line icon at x, centred on cy, in fg. */
+static void row_icon(int kind, int x, int cy, int fg)
+{
+	int bg = 255 - fg, dx, dy;
+
+	switch (kind) {
+	case TI_BOOK:                              /* a book: cover and spine */
+		gfx_frame(x + 2, cy - 12, 20, 24, 2, fg);
+		gfx_fill(x + 6, cy - 12, 2, 24, fg);
+		break;
+	case TI_LIBRARY:                           /* three spines, the last one shorter */
+		gfx_frame(x, cy - 11, 7, 22, 2, fg);
+		gfx_frame(x + 8, cy - 11, 7, 22, 2, fg);
+		gfx_frame(x + 16, cy - 7, 7, 18, 2, fg);
+		break;
+	case TI_FOLDERS:                           /* a folder with its tab */
+		gfx_fill(x, cy - 10, 10, 4, fg);
+		gfx_frame(x, cy - 7, 24, 18, 2, fg);
+		break;
+	case TI_WIFI:                              /* a dot and two arcs */
+		for (dy = 0; dy <= 16; dy++)
+			for (dx = -16; dx <= 16; dx++) {
+				int d2 = dx * dx + dy * dy, ax = dx < 0 ? -dx : dx;
+				if (ax <= dy + 2 && (d2 <= 9 || (d2 >= 49 && d2 <= 90) || (d2 >= 169 && d2 <= 240)))
+					gfx_fill(x + 12 + dx, cy + 9 - dy, 1, 1, fg);
+			}
+		break;
+	case TI_GAMES:                             /* a board, two squares black */
+		gfx_frame(x + 1, cy - 11, 22, 22, 2, fg);
+		gfx_fill(x + 3, cy - 9, 9, 9, fg);
+		gfx_fill(x + 12, cy, 9, 9, fg);
+		break;
+	default:                                   /* settings: two sliders */
+		gfx_fill(x, cy - 6, 24, 2, fg);
+		gfx_fill(x, cy + 5, 24, 2, fg);
+		gfx_fill(x + 4, cy - 11, 8, 11, bg);
+		gfx_frame(x + 4, cy - 11, 8, 11, 2, fg);
+		gfx_fill(x + 13, cy + 1, 8, 11, bg);
+		gfx_frame(x + 13, cy + 1, 8, 11, 2, fg);
+		break;
+	}
+}
+
+/* The picture: the cover across the whole width, its top part (like key
+ * art), made once and kept like the classic tile; a light screen of dots
+ * when there is no book or no cover. The day and the progress on plates. */
+static void tactical_tile(const struct book *b, int x, int y, int w, int h)
+{
+	int r, py = y + 16;
+	time_t t = time(NULL);
+	struct tm *tm = localtime(&t);
+	char day[24], line[48];
+
+	if (!b) {                                  /* no book: a grid of dots and a sight */
+		int gx, gy, cx = x + w / 2, cy = y + h / 2 + 20, k;
+		gfx_fill(x, y, w, h, 255);
+		for (gy = y + 10; gy < y + h; gy += 20)
+			for (gx = x + 10; gx < x + w; gx += 20)
+				gfx_fill(gx, gy, 2, 2, 0);
+		for (k = -1; k <= 1; k += 2) {
+			gfx_fill(cx + k * 18 - (k < 0 ? 40 : 0), cy - 1, 40, 3, 0);
+			gfx_fill(cx - 1, cy + k * 18 - (k < 0 ? 40 : 0), 3, 40, 0);
+		}
+		gfx_brackets(cx - 70, cy - 70, 140, 140, 22, 3, 0);
+		tile_name[0] = 0;
+	} else if (strcmp(tile_name, b->name) || tile_theme != gfx_theme) {
+		gfx_dither(x, y, w, h);                /* left where the cover is narrower or short */
+		lib_cover_top(b->name, x, y, w, h);
+		for (r = 0; r < h; r++)
+			memcpy(tile_px + r * w, screen + (y + r) * SCREEN_W + x, w);
+		snprintf(tile_name, sizeof tile_name, "%s", b->name);
+		tile_theme = gfx_theme;
+	} else
+		gfx_blit(tile_px, w, h, w, x, y);
+	if (b) {                                   /* the corners of a sight on the picture, */
+		gfx_brackets(x + 7, y + 7, w - 14, h - 14, 30, 6, 255);   /* white under black to show */
+		gfx_brackets(x + 8, y + 8, w - 16, h - 16, 28, 4, 0);     /* on light and dark covers */
+	}
+	if (clock_valid((long long)t) && tm &&
+	    !clock_day_label(tm->tm_wday, tm->tm_mday, tm->tm_mon, lang_italian(), day, sizeof day))
+		py += gfx_plate(x + UI_SIDE, py, 30, day, 2) + 6;
+	else
+		py += gfx_plate(x + UI_SIDE, py, 30, "Lectio", 3) + 6;
+	if (!b)
+		snprintf(line, sizeof line, "%s", tr("No book started yet"));
+	else if (b->finished)
+		snprintf(line, sizeof line, "%s", tr("Finished"));
+	else
+		snprintf(line, sizeof line, tr("%d%% read"), b->percent > 0 ? b->percent : 0);
+	gfx_plate(x + UI_SIDE, py, UI_SMALL_PX, line, 2);
+}
+
+/* Continue reading: a card on the picture, near its foot. */
+static void tactical_card(const struct book *b, int x, int y, int w, int selected)
+{
+	int fg = selected ? 255 : 0, h = TH_CARD_H;
+
+	gfx_cut(x, y, w, h, 12, 12, 0);
+	if (!selected)
+		gfx_cut(x + 3, y + 3, w - 6, h - 6, 10, 10, 255);
+	row_icon(TI_BOOK, x + 18, y + h / 2, fg);       /* the progress is on the plate above */
+	gfx_caps(x + 58, y + 27, UI_SMALL_PX, fg, "Continue reading", w - 58 - 50, 1);
+	gfx_text_fit(x + 58, y + 53, UI_ROW_PX, fg, b->title, w - 58 - 50);
+	chevron(x + w - 30, y + h / 2, fg);
+}
+
+/* Under the picture: how many books, how many begun, how many finished. */
+static void tactical_strip(int y)
+{
+	int i, reading = 0, done = 0, x = UI_SIDE, w = SCREEN_W - 2 * UI_SIDE, px = UI_SMALL_PX - 2, tw;
+	char line[96], a[32], b[32], c[32];
+
+	for (i = 0; i < n_all; i++)
+		if (all[i].finished)
+			done++;
+		else if (all[i].percent > 0)
+			reading++;
+	snprintf(a, sizeof a, tr("%d books"), n_all);
+	snprintf(b, sizeof b, tr("%d reading"), reading);
+	snprintf(c, sizeof c, tr("%d finished"), done);
+	snprintf(line, sizeof line, "%s  /  %s  /  %s", a, b, c);
+	gfx_fill(x, y, w, 1, 0);
+	gfx_fill(x, y + 25, w, 1, 0);
+	gfx_fill(x, y, 6, 26, 0);                  /* square ends, as a scale */
+	gfx_fill(x + w - 6, y, 6, 26, 0);
+	tw = gfx_caps_w(line, px, 2);
+	gfx_caps(x + (w - (tw < w - 30 ? tw : w - 30)) / 2, y + 13 + px / 3, px, 0, line, w - 30, 2);
+}
+
+static void home_tactical(const struct book *cur, const int *items, int n, int sel, const char **labels)
+{
+	static const int icon[] = { TI_BOOK, TI_LIBRARY, TI_FOLDERS, TI_WIFI, TI_GAMES, TI_SETTINGS };
+	int i, row = 0, x = UI_SIDE, w = SCREEN_W - 2 * UI_SIDE;
+
+	tactical_tile(cur, 0, TH_TILE_Y, SCREEN_W, TH_TILE_H);   /* from edge to edge */
+	tactical_strip(TH_STRIP_Y);
+	for (i = 0; i < n; i++) {
+		int y, fg = i == sel ? 255 : 0;
+		if (items[i] == 0) {                   /* H_CONTINUE */
+			tactical_card(cur, x, TH_TILE_Y + TH_TILE_H - TH_CARD_H - 16, w, i == sel);
+			continue;
+		}
+		y = TH_ROWS_Y + row++ * TH_ROW_H;
+		if (i == sel)
+			gfx_cut(x, y, w, TH_ROW_H - 6, 10, 10, 0);
+		else if (i + 1 < n && i + 1 != sel)
+			gfx_fill(x + 10, y + TH_ROW_H - 3, w - 20, 1, 0);
+		{                                      /* a code, the icon, the name */
+			char code[4];
+			snprintf(code, sizeof code, "%02d", row);
+			gfx_caps(x + 12, y + (TH_ROW_H - 6) / 2 + 5, UI_SMALL_PX - 2, fg, code, 30, 1);
+		}
+		row_icon(icon[items[i]], x + 44, y + (TH_ROW_H - 6) / 2, fg);
+		gfx_text(x + 84, y + (TH_ROW_H - 6) / 2 + (UI_ROW_PX + 4) / 3, UI_ROW_PX + 4, fg, labels[items[i]]);
+		chevron(x + w - 26, y + (TH_ROW_H - 6) / 2, fg);
+	}
+}
+
+/* ---- Home, Codex theme: a title page for the book you are reading (the
+ * cover in a ruled frame, title, author, how far), then an index with
+ * line icons; a ribbon marks the choice ---- */
+
+#define CX_TOP      62
+#define CX_COVER_W  UI_HOME_COVER_W
+#define CX_COVER_H  UI_HOME_COVER_H
+#define CX_INDEX_Y  382
+#define CX_ROW_H    54
+
+/* Up to max lines of s at px, in bold or roman, broken between words. */
+static int text_w_as(const char *s, int px, int bold)
+{
+	return bold ? gfx_text_w_bold(s, px) : gfx_text_w(s, px);
+}
+
+static int wrap_text(const char *s, int px, int maxw, char out[][96], int max, int bold)
+{
+	int n = 0;
+
+	while (*s && n < max) {
+		int len = (int)strlen(s), cut = len, i;
+		char tmp[96];
+		while (*s == ' ')
+			s++;
+		len = (int)strlen(s);
+		if (len >= (int)sizeof tmp)
+			len = sizeof tmp - 1;
+		memcpy(tmp, s, len);
+		tmp[len] = 0;
+		if (n == max - 1 || text_w_as(tmp, px, bold) <= maxw)
+			cut = len;                         /* all of it (the last line is cut with "...") */
+		else
+			for (cut = 0, i = 1; i < len; i++)
+				if (s[i] == ' ') {
+					tmp[i] = 0;
+					if (text_w_as(tmp, px, bold) > maxw)
+						break;
+					cut = i;
+					tmp[i] = ' ';
+				}
+		if (cut == 0)                          /* one word wider than the line */
+			for (cut = 1; cut < len && s[cut] != ' '; cut++)
+				;
+		memcpy(out[n], s, cut);
+		out[n++][cut] = 0;
+		s += cut;
+	}
+	return n;
+}
+
+static void codex_title_page(const struct book *b)
+{
+	int x = UI_SIDE + 14, y = CX_TOP + 36, tx = x + CX_COVER_W + 30, tw = SCREEN_W - UI_SIDE - tx, r, i, n;
+	time_t t = time(NULL);
+	struct tm *tm = localtime(&t);
+	char day[24], lines[3][96], note[24];
+
+	if (clock_valid((long long)t) && tm &&
+	    !clock_day_label(tm->tm_wday, tm->tm_mday, tm->tm_mon, lang_italian(), day, sizeof day)) {
+		int w = gfx_caps_w(day, 14, 3);
+		gfx_caps((SCREEN_W - w) / 2, CX_TOP + 14, 14, 0, day, SCREEN_W, 3);
+	}
 	if (!b) {
 		const char *s = "No book started yet";
-		gfx_text_bold(x + (w - gfx_text_w_bold(s, UI_ROW_PX)) / 2, y + h / 2, UI_ROW_PX, 0, s);
+		gfx_fleuron(SCREEN_W / 2, CX_TOP + 130, 40, 0);
+		gfx_text_fit_italic((SCREEN_W - gfx_text_w_italic(s, 24)) / 2, CX_TOP + 210, 24, 0, s, SCREEN_W);
 		return;
 	}
-	if (strcmp(tile_name, b->name)) {          /* render once, then keep the pixels */
-		gfx_fill(x + 12, y + 12, iw, ih, UI_TILE_GRAY);
-		lib_cover(b->name, x + 12, y + 12, iw, ih);
-		for (r = 0; r < ih; r++)
-			memcpy(tile_px + r * iw, screen + (y + 12 + r) * SCREEN_W + x + 12, iw);
+	gfx_frame(x - 6, y - 6, CX_COVER_W + 12, CX_COVER_H + 12, 1, 0);   /* a plate in a book */
+	if (strcmp(tile_name, b->name) || tile_theme != gfx_theme) {
+		gfx_fill(x, y, CX_COVER_W, CX_COVER_H, 255);
+		lib_cover(b->name, x, y, CX_COVER_W, CX_COVER_H);
+		for (r = 0; r < CX_COVER_H; r++)
+			memcpy(tile_px + r * CX_COVER_W, screen + (y + r) * SCREEN_W + x, CX_COVER_W);
 		snprintf(tile_name, sizeof tile_name, "%s", b->name);
+		tile_theme = gfx_theme;
 	} else
-		gfx_blit(tile_px, iw, ih, iw, x + 12, y + 12);
+		gfx_blit(tile_px, CX_COVER_W, CX_COVER_H, CX_COVER_W, x, y);
+
+	gfx_caps(tx, y + 14, 14, 0, "Now reading", tw, 3);
+	gfx_fill(tx, y + 24, 40, 1, 0);
+	n = wrap_text(b->title, 28, tw, lines, 3, 1);
+	for (i = 0; i < n; i++)
+		gfx_text_fit_bold(tx, y + 62 + i * 32, 28, 0, lines[i], tw);
+	if (b->author[0]) {
+		char by[160];
+		snprintf(by, sizeof by, tr("by %s"), b->author);
+		gfx_text_fit_italic(tx, y + 62 + n * 32 + 6, 20, 0, by, tw);
+	}
+	gfx_progress(tx, y + CX_COVER_H - 34, tw, b->finished ? 100 : b->percent > 0 ? b->percent : 0);
+	progress_note(b, note, sizeof note);
+	gfx_text_fit_italic(tx, y + CX_COVER_H - 2, 18, 0, note, tw);
+}
+
+/* The wider of s in roman at px and in italic at ipx: index dots start
+ * after it, so moving the ribbon redraws only the words. */
+static int codex_wider(const char *s, int px, int ipx)
+{
+	int a = gfx_text_w(s, px), b = gfx_text_w_italic(s, ipx);
+
+	return a > b ? a : b;
+}
+
+static void home_codex(const struct book *cur, const int *items, int n, int sel, const char **labels)
+{
+	static const int icon[] = { TI_BOOK, TI_LIBRARY, TI_FOLDERS, TI_WIFI, TI_GAMES, TI_SETTINGS };
+	int i, x = UI_SIDE, w = SCREEN_W - 2 * UI_SIDE, mid = SCREEN_W / 2;
+
+	codex_title_page(cur);
+	gfx_fill(x + 40, CX_INDEX_Y - 22, mid - 30 - x - 40, 1, 0);       /* a fleuron between rules */
+	gfx_fill(mid + 30, CX_INDEX_Y - 22, SCREEN_W - x - 40 - mid - 30, 1, 0);
+	gfx_fleuron(mid, CX_INDEX_Y - 22, 20, 0);
+	for (i = 0; i < n; i++) {
+		int y = CX_INDEX_Y + i * CX_ROW_H, base = y + CX_ROW_H / 2 + 8, px = UI_ROW_PX + 6, tx = x + 80;
+		const char *s = labels[items[i]];
+		char note[24] = "";
+		int sw;
+		if (items[i] == 0 && cur)                  /* H_CONTINUE: how far */
+			progress_note(cur, note, sizeof note);
+		else if (items[i] == 1)                    /* H_LIBRARY: how many books */
+			snprintf(note, sizeof note, "%d", n_all);
+		row_icon(icon[items[i]], tx - 46, y + CX_ROW_H / 2, 0);
+		if (i == sel) {
+			gfx_ribbon(x + 6, y + 4, CX_ROW_H - 8, 0);
+			gfx_text_fit_italic(tx, base, px + 1, 0, s, w - 160);
+		} else
+			gfx_text_fit(tx, base, px, 0, s, w - 160);
+		sw = codex_wider(s, px, px + 1);           /* the dots stay put when the choice moves */
+		if (note[0]) {
+			int nw = gfx_text_w_italic(note, 20);
+			gfx_leader(tx + sw + 4, x + w - nw - 10, base, 0);
+			gfx_text_fit_italic(x + w - nw, base, 20, 0, note, nw);
+		}
+	}
+}
+
+/* ---- Home, classic theme: a gray card with the cover and the book you are
+ * reading, then the entries as pills with icons ---- */
+
+#define CL_CARD_Y   (UI_HEADER_H + 6)
+#define CL_CARD_H   258
+#define CL_COVER_W  UI_HOME_COVER_W
+#define CL_COVER_H  UI_HOME_COVER_H
+#define CL_MENU_Y   (CL_CARD_Y + CL_CARD_H + 18)
+#define CL_PILL_H   50
+
+static void classic_card(const struct book *b)
+{
+	int x = UI_SIDE, w = SCREEN_W - 2 * UI_SIDE, cx = x + 18, cy = CL_CARD_Y + (CL_CARD_H - CL_COVER_H) / 2;
+	int tx = cx + CL_COVER_W + 22, tw = x + w - 20 - tx, r, i, n, pct;
+	char lines[3][96], note[24];
+
+	gfx_shape(x, CL_CARD_Y, w, CL_CARD_H, UI_TILE_R, UI_TILE_GRAY);
+	if (!b) {
+		const char *s = "No book started yet";
+		gfx_text_bold(x + (w - gfx_text_w_bold(s, UI_ROW_PX)) / 2, CL_CARD_Y + CL_CARD_H / 2, UI_ROW_PX, 0, s);
+		return;
+	}
+	if (strcmp(tile_name, b->name) || tile_theme != gfx_theme) {   /* render once, then keep the pixels */
+		gfx_fill(cx, cy, CL_COVER_W, CL_COVER_H, UI_TILE_GRAY);
+		lib_cover(b->name, cx, cy, CL_COVER_W, CL_COVER_H);
+		for (r = 0; r < CL_COVER_H; r++)
+			memcpy(tile_px + r * CL_COVER_W, screen + (cy + r) * SCREEN_W + cx, CL_COVER_W);
+		snprintf(tile_name, sizeof tile_name, "%s", b->name);
+		tile_theme = gfx_theme;
+	} else
+		gfx_blit(tile_px, CL_COVER_W, CL_COVER_H, CL_COVER_W, cx, cy);
+	n = wrap_text(b->title, UI_TITLE_PX, tw, lines, 3, 1);
+	for (i = 0; i < n; i++)
+		gfx_text_fit_bold(tx, cy + 26 + i * 30, UI_TITLE_PX, 0, lines[i], tw);
+	gfx_text_fit(tx, cy + 26 + n * 30 + 2, UI_SMALL_PX + 2, 0, b->author, tw);
+	pct = b->finished ? 100 : b->percent > 0 ? b->percent : 0;
+	progress_note(b, note, sizeof note);
+	gfx_text_bold(tx, cy + CL_COVER_H - 30, UI_SMALL_PX + 2, 0, note);
+	gfx_progress(tx, cy + CL_COVER_H - 16, tw, pct);
+}
+
+static void home_classic(const struct book *cur, const int *items, int n, int sel, const char **labels)
+{
+	static const int icon[] = { TI_BOOK, TI_LIBRARY, TI_FOLDERS, TI_WIFI, TI_GAMES, TI_SETTINGS };
+	int i, x = UI_SIDE, w = SCREEN_W - 2 * UI_SIDE;
+
+	classic_card(cur);
+	for (i = 0; i < n; i++) {                  /* the choice is a black pill as wide as the list */
+		int y = CL_MENU_Y + i * (CL_PILL_H + 4), fg = i == sel ? 255 : 0;
+		if (i == sel)
+			gfx_shape(x, y, w, CL_PILL_H, CL_PILL_H / 2, 0);
+		row_icon(icon[items[i]], x + 20, y + CL_PILL_H / 2, fg);
+		gfx_text_bold(x + 60, y + CL_PILL_H / 2 + (UI_ROW_PX + 2) / 3, UI_ROW_PX + 2, fg, labels[items[i]]);
+	}
 }
 
 int home_run(void)
@@ -283,7 +649,7 @@ int home_run(void)
 	static const char *labels[] = { "Continue reading", "Library", "Folders", "Wi-Fi transfer", "Games",
 	                                "Settings" };
 	const struct book *cur;
-	int items[6], n, sel = 0, key, full = 1, i, my;
+	int items[6], n, sel = 0, key, full = 1;
 
 	if (!scanned)
 		browse_rescan();
@@ -301,31 +667,19 @@ int home_run(void)
 			sel = 0;
 
 		gfx_fill(0, 0, SCREEN_W, SCREEN_H, 255);
-		gfx_header(cur ? cur->title : "Lectio");
-		home_tile(cur, UI_SIDE, UI_HEADER_H, SCREEN_W - 2 * UI_SIDE, UI_HOME_TILE_H);
-		my = UI_HEADER_H + UI_HOME_TILE_H + 14;
-		if (cur) {                             /* author and progress under the tile */
-			char note[24];
-			int pct = cur->finished ? 100 : cur->percent > 0 ? cur->percent : 0;
-			progress_note(cur, note, sizeof note);
-			gfx_text_fit(UI_SIDE + 4, my + UI_SMALL_PX, UI_SMALL_PX, 0, cur->author,
-			             SCREEN_W - 2 * UI_SIDE - 90);
-			gfx_text_bold(SCREEN_W - UI_SIDE - gfx_text_w_bold(note, UI_SMALL_PX), my + UI_SMALL_PX,
-			              UI_SMALL_PX, 0, note);
-			gfx_round_box(UI_SIDE, my + UI_SMALL_PX + 8, SCREEN_W - 2 * UI_SIDE, 14, 7, 2, 0, 255);
-			if (pct > 0)
-				gfx_round(UI_SIDE, my + UI_SMALL_PX + 8,
-				          14 + (SCREEN_W - 2 * UI_SIDE - 14) * pct / 100, 14, 7, 0);
+		if (CODEX) {
+			gfx_header("Lectio");
+			home_codex(cur, items, n, sel, labels);
+			goto hints;
 		}
-		my += 50;
-		for (i = 0; i < n; i++) {              /* the menu: the choice is a black pill */
-			const char *s = labels[items[i]];
-			int y = my + i * (UI_PILL_H + 6), tw = gfx_text_w_bold(s, UI_ROW_PX + 2);
-			if (i == sel)
-				gfx_round(UI_SIDE, y, tw + 40, UI_PILL_H, UI_PILL_H / 2, 0);
-			gfx_text_bold(UI_SIDE + 20, y + UI_PILL_H / 2 + (UI_ROW_PX + 2) / 3, UI_ROW_PX + 2,
-			              i == sel ? 255 : 0, s);
+		if (TACTICAL) {
+			gfx_header("Lectio");
+			home_tactical(cur, items, n, sel, labels);
+			goto hints;
 		}
+		gfx_header("Lectio");
+		home_classic(cur, items, n, sel, labels);
+hints:
 		gfx_hints(NULL, "Open", "Settings", NULL);
 		disp_update(full);                 /* only what changed, unless full */
 		full = 0;
@@ -449,18 +803,69 @@ static int group_of(int i)
 	return g;
 }
 
+/* Codex tabs: small capitals; the open one underlined, or in a black box
+ * when the keys are on the tabs; a hairline under all of them. */
+static void codex_tabs(const char *const *names, int n, int cur, int focused, int arrow)
+{
+	int i, gap = 6, w = (SCREEN_W - 2 * UI_SIDE - (n - 1) * gap) / n, y = UI_HEADER_H + 2,
+	    h = UI_TAB_H - 10, px = UI_SMALL_PX;
+
+	for (i = 0; i < n; i++) {
+		int x = UI_SIDE + i * (w + gap), tw = gfx_caps_w(names[i], px, 2), fg = 0;
+		int a = i == cur && arrow ? 14 : 0, tx;
+		if (tw > w - 12 - a)
+			tw = w - 12 - a;
+		tx = x + (w - tw - a) / 2;
+		if (i == cur && focused) {
+			gfx_fill(x, y, w, h, 0);
+			fg = 255;
+		} else if (i == cur)
+			gfx_fill(tx - 4, y + h - 4, tw + a + 8, 3, 0);
+		gfx_caps(tx, y + h / 2 + px / 3, px, fg, names[i], w - 12 - a, 2);
+		if (a)
+			gfx_arrow(tx + tw + 12, y + h / 2 - 3, arrow, fg);
+	}
+	gfx_fill(UI_SIDE, y + h + 3, SCREEN_W - 2 * UI_SIDE, 1, 0);
+}
+
 static void draw_tabs(int tab, int reverse, int focused)
 {
 	static const char *names[] = { "Recent", "Title", "Author" };
 	int i, w = (SCREEN_W - 2 * UI_SIDE - 2 * 10) / 3, y = UI_HEADER_H, h = UI_TAB_H - 8;
 
+	if (CODEX) {
+		codex_tabs(names, 3, tab, focused, reverse ? -1 : 1);
+		return;
+	}
+
+	if (TACTICAL) {                           /* tactical: as the Settings tabs; the tab of */
+		int gap = 6, px = UI_SMALL_PX + 2;     /* the list a frame, a black plate when chosen */
+		w = (SCREEN_W - 2 * UI_SIDE - 2 * gap) / 3, y = UI_HEADER_H + 2, h = UI_TAB_H - 10;
+		px = UI_SMALL_PX - 1;                  /* spaced capitals, as the header */
+		for (i = 0; i < 3; i++) {
+			int x = UI_SIDE + i * (w + gap), tw = gfx_caps_w(names[i], px, 2), fg = 0;
+			if (i == tab && focused) {
+				gfx_cut(x, y, w, h, 6, 6, 0);
+				fg = 255;
+			} else if (i == tab) {
+				gfx_cut(x, y, w, h, 6, 6, 0);
+				gfx_cut(x + 2, y + 2, w - 4, h - 4, 5, 5, 255);
+			}
+			gfx_caps(x + (w - tw) / 2 - (i == tab ? 8 : 0), y + h / 2 + px / 3 + 1, px, fg, names[i], w - 30, 2);
+			if (i == tab)
+				gfx_arrow(x + (w + tw) / 2 + 4, y + h / 2 - 3, reverse ? -1 : 1, fg);
+		}
+		gfx_fill(UI_SIDE, y + h + 3, SCREEN_W - 2 * UI_SIDE, 2, 0);
+		return;
+	}
+
 	for (i = 0; i < 3; i++) {
 		int x = UI_SIDE + i * (w + 10), tw = gfx_text_w_bold(names[i], UI_SMALL_PX + 2), fg = 0;
 		if (i == tab && focused) {
-			gfx_round(x, y, w, h, h / 2, 0);
+			gfx_shape(x, y, w, h, h / 2, 0);
 			fg = 255;
 		} else if (i == tab)
-			gfx_round_box(x, y, w, h, h / 2, 2, 0, 255);
+			gfx_shape_box(x, y, w, h, h / 2, 2, 0, 255);
 		gfx_text_bold(x + (w - tw) / 2 - (i == tab ? 8 : 0), y + h / 2 + (UI_SMALL_PX + 2) / 3,
 		              UI_SMALL_PX + 2, fg, names[i]);
 		if (i == tab)                          /* the sort direction */
@@ -839,15 +1244,16 @@ int folders_run(void)
 
 /* ---- Settings ------------------------------------------------------------------- */
 
-enum { S_LANG, S_VIEW, S_FONT, S_FACE, S_ALIGN, S_STYLE, S_MARGIN, S_SPACING, S_REFRESH, S_STATUS,
+enum { S_LANG, S_VIEW, S_THEME, S_FONT, S_FACE, S_ALIGN, S_STYLE, S_MARGIN, S_SPACING, S_REFRESH, S_STATUS,
        S_TIME, S_LR, S_NIGHT, S_SAVER, S_DEEP, S_BATTERY, S_COUNT };
 
 static const char *s_titles[S_COUNT] = {
-	"Language", "Library view", "Font size", "Typeface", "Alignment", "Book's own style", "Margins",
+	"Language", "Library view", "Theme", "Font size", "Typeface", "Alignment", "Book's own style", "Margins",
 	"Line spacing", "Full refresh", "Status bar", "Time left", "5-way left/right", "Night mode",
 	"Sleep screen", "Deep sleep", "Battery",
 };
 static const char *view_names[VIEWS] = { "List", "Covers" };
+static const char *theme_names[THEMES] = { "Classic", "Tactical", "Codex" };
 static const char *face_names[FACES] = { "Book's own", "Serif", "Sans serif" };
 static const char *align_names[ALIGNS] = { "Book's own", "Justified", "Left" };
 static const char *margin_names[SET_MARGINS] = { "Narrow", "Standard", "Broad" };
@@ -856,6 +1262,37 @@ static const char *saver_names[SAVER_MODES] = { "Book cover while reading", "Own
                                                 "Kindle pictures" };
 static const char *lr_names[LR_MODES] = { "Chapter", "Page" };
 static const char *onoff[2] = { "off", "on" };
+/* What each setting does, under the tactical Settings. */
+static const char *s_help[S_COUNT] = {
+	"The language of menus and messages. Books keep their own.",
+	"The Library as a list of titles or as a grid of covers.",
+	"How the screens around the books look. The pages of the books do not change.",
+	"The size of the text in books that reflow (not in PDFs).",
+	"The book's own fonts, or one with or without serifs for every book.",
+	"Lines as the book sets them, justified, or flush left.",
+	"The book's own styles (CSS). Off: every book looks alike.",
+	"The white space around the text.",
+	"The space between the lines.",
+	"How often the whole screen flashes, to clear what earlier pages left.",
+	"The line under the page: chapter, page, how far.",
+	"An estimate of the minutes left, in the line under the page.",
+	"What left and right on the 5-way do while reading: a chapter or a page.",
+	"White text on black.",
+	"What the screen shows while the Kindle sleeps.",
+	"Sleep with the CPU off: the battery lasts longer, and only the power key wakes it.",
+	"The charge, and what the battery is doing now. OK shows the details.",
+};
+
+/* 0: OK switches it; 1: OK opens a list; 2: OK shows a box. */
+static int s_kind(int item)
+{
+	switch (item) {
+	case S_STYLE: case S_STATUS: case S_TIME: case S_NIGHT: case S_DEEP: return 0;
+	case S_BATTERY: return 2;
+	default: return 1;
+	}
+}
+
 static char s_values[S_COUNT][48];
 
 static int lang_is_it(void)
@@ -871,8 +1308,6 @@ static int lang_is_it(void)
 	return !strcmp(code, "it");
 }
 
-static const char *s_title(int i) { return s_titles[i]; }
-static const char *s_value(int i) { return s_values[i]; }
 
 static void s_fill(void)
 {
@@ -880,6 +1315,7 @@ static void s_fill(void)
 
 	snprintf(s_values[S_LANG], 48, "%s", lang_is_it() ? "Italiano" : "English");
 	snprintf(s_values[S_VIEW], 48, "%s", tr(view_names[set.view]));
+	snprintf(s_values[S_THEME], 48, "%s", tr(theme_names[set.theme]));
 	snprintf(s_values[S_FONT], 48, "%d px", set_font_px[set.font]);
 	snprintf(s_values[S_FACE], 48, "%s", tr(face_names[set.face]));
 	snprintf(s_values[S_ALIGN], 48, "%s", tr(align_names[set.align]));
@@ -900,6 +1336,127 @@ static void s_fill(void)
 		snprintf(s_values[S_BATTERY], 48, "-");
 }
 
+/* Tactical theme: the settings in four tabs, as indexes into s_titles. */
+static const struct s_tab { const char *name; int n; int items[8]; } s_tabs[] = {
+	{ "Text",    6, { S_FONT, S_FACE, S_ALIGN, S_STYLE, S_MARGIN, S_SPACING } },
+	{ "Reader",  5, { S_STATUS, S_TIME, S_LR, S_NIGHT, S_REFRESH } },
+	{ "Display", 4, { S_LANG, S_THEME, S_VIEW, S_SAVER } },
+	{ "System",  2, { S_DEEP, S_BATTERY } },
+};
+#define S_TABS (int)(sizeof s_tabs / sizeof *s_tabs)
+
+/* One line each: the name on the left, its value on the right, hairlines
+ * between them; the chosen one is a black bar with cut corners. */
+#define S_LINE_H 50
+
+static void setting_lines(const struct s_tab *t, int sel)
+{
+	int i, x = UI_SIDE - 8, w = SCREEN_W - 2 * (UI_SIDE - 8), y = LIST_TOP(1) + 2, h = S_LINE_H - 6;
+
+	if (CODEX) {                               /* index lines: ribbon, dots, the value in italic */
+		y += 4;
+		for (i = 0; i < t->n; i++, y += S_LINE_H + 4) {
+			const char *v = s_values[t->items[i]], *ti = s_titles[t->items[i]];
+			int base = y + h / 2 + UI_ROW_PX / 3, px = UI_ROW_PX + 3, tx = x + 30, tw;
+			int vw = gfx_text_w_italic(v, UI_ROW_PX);
+			if (vw > w / 2)
+				vw = w / 2;
+			if (i == sel) {
+				gfx_ribbon(x + 8, y + 2, h - 4, 0);
+				gfx_text_fit_italic(tx, base, px, 0, ti, w - 60 - vw);
+			} else
+				gfx_text_fit(tx, base, px, 0, ti, w - 60 - vw);
+			tw = codex_wider(ti, px, px);
+			if (tx + tw < x + w - vw - 24)
+				gfx_leader(tx + tw + 2, x + w - 10 - vw - 4, base, 0);
+			gfx_text_fit_italic(x + w - 10 - vw, base, UI_ROW_PX, 0, v, vw);
+		}
+		return;
+	}
+	if (gfx_theme == LOOK_CLASSIC) {           /* a pill per line, the value in a pill on the right */
+		x = UI_SIDE - 6, w = SCREEN_W - 2 * x;
+		for (i = 0; i < t->n; i++, y += S_LINE_H + 4) {
+			int fg = i == sel ? 255 : 0, pw;
+			if (i == sel)
+				gfx_shape(x, y, w, S_LINE_H, S_LINE_H / 2, 0);
+			pw = gfx_pill_label(x + w - 10, y + S_LINE_H / 2, s_values[t->items[i]], i == sel);
+			gfx_text_fit_bold(x + 22, y + S_LINE_H / 2 + UI_ROW_PX / 3, UI_ROW_PX, fg,
+			                  s_titles[t->items[i]], w - 44 - pw);
+		}
+		return;
+	}
+	for (i = 0; i < t->n; i++, y += S_LINE_H) {
+		const char *v = s_values[t->items[i]];
+		int fg = i == sel ? 255 : 0, vw = gfx_text_w_as_is(v, UI_SMALL_PX + 2, 0), it = t->items[i];
+		int menu = i == sel && s_kind(it) == 1;   /* a list to choose from: an arrow */
+		if (vw > w / 2)
+			vw = w / 2;
+		if (i == sel)
+			gfx_cut(x, y, w, h, 8, 8, 0);
+		else if (i + 1 < t->n && i + 1 != sel)
+			gfx_fill(x + 10, y + h + 2, w - 20, 1, 0);
+		gfx_text_fit(x + 16, y + h / 2 + UI_ROW_PX / 3, UI_ROW_PX, fg, s_titles[it], w - 48 - vw - 40);
+		if (i == sel) {                        /* the value in a white box: OK changes it */
+			int bw = vw + 24 + (menu ? 20 : 0), bx = x + w - 8 - bw;
+			gfx_cut(bx, y + 7, bw, h - 14, 5, 5, 255);
+			gfx_text_fit_as_is(bx + 12, y + h / 2 + (UI_SMALL_PX + 2) / 3, UI_SMALL_PX + 2, 0, v, vw, 0);
+			if (menu)
+				gfx_arrow(bx + bw - 18, y + h / 2 - 3, 1, 0);
+		} else
+			gfx_text_fit_as_is(x + w - 16 - vw, y + h / 2 + (UI_SMALL_PX + 2) / 3, UI_SMALL_PX + 2, fg, v, vw, 0);
+	}
+	if (sel >= 0 && sel < t->n) {               /* what the chosen setting does */
+		int py = LIST_TOP(1) + 2 + 6 * S_LINE_H + 24, ph = 170, px = 18, n, k, ax = x + 8, aw = w - 16;
+		char lines[4][96];
+		gfx_brackets(ax, py, aw, ph, 20, 3, 0);
+		gfx_plate(ax + 18, py + 16, UI_SMALL_PX - 3, "Info", 2);
+		gfx_caps(ax + 18 + gfx_caps_w("Info", UI_SMALL_PX - 3, 2) + 36, py + 16 + (UI_SMALL_PX + 11) / 2 + 4,
+		         UI_SMALL_PX - 1, 0, s_titles[t->items[sel]], aw - 140, 2);
+		n = wrap_text(tr(s_help[t->items[sel]]), px, aw - 40, lines, 4, 0);
+		for (k = 0; k < n; k++)
+			gfx_text_fit_as_is(ax + 20, py + 74 + k * (px + 8), px, 0, lines[k], aw - 40, 0);
+	}
+}
+
+
+/* The tabs. Classic: as in the Library, the open one a black pill.
+ * Tactical: square, the open one a black plate, a rule under all of them. */
+static void settings_tabs(int cur)
+{
+	int i, gap = 6, w = (SCREEN_W - 2 * UI_SIDE - (S_TABS - 1) * gap) / S_TABS, y = UI_HEADER_H + 2,
+	    h = UI_TAB_H - 10, px = UI_SMALL_PX + 2;
+
+	if (CODEX) {
+		const char *names[S_TABS];
+		for (i = 0; i < S_TABS; i++)
+			names[i] = s_tabs[i].name;
+		codex_tabs(names, S_TABS, cur, 0, 0);
+		return;
+	}
+	if (!TACTICAL) {
+		y = UI_HEADER_H, h = UI_TAB_H - 8;
+		for (i = 0; i < S_TABS; i++) {
+			int x = UI_SIDE + i * (w + gap), tw = gfx_text_w_bold(s_tabs[i].name, px);
+			if (i == cur)
+				gfx_round(x, y, w, h, h / 2, 0);
+			gfx_text_fit_bold(x + (w - (tw < w - 12 ? tw : w - 12)) / 2, y + h / 2 + px / 3, px,
+			                  i == cur ? 255 : 0, s_tabs[i].name, w - 12);
+		}
+		return;
+	}
+	px = UI_SMALL_PX - 1;                      /* spaced capitals, as the header */
+	for (i = 0; i < S_TABS; i++) {
+		int x = UI_SIDE + i * (w + gap), tw = gfx_caps_w(s_tabs[i].name, px, 2);
+		if (i == cur)
+			gfx_cut(x, y, w, h, 6, 6, 0);
+		else                                   /* the others framed, lighter */
+			gfx_cut(x, y + h - 3, w, 1, 0, 0, 0);
+		gfx_caps(x + (w - (tw < w - 12 ? tw : w - 12)) / 2, y + h / 2 + px / 3 + 1, px,
+		         i == cur ? 255 : 0, s_tabs[i].name, w - 12, 2);
+	}
+	gfx_fill(UI_SIDE, y + h + 3, SCREEN_W - 2 * UI_SIDE, 2, 0);
+}
+
 /* Choose one of n names for *v; 1 if it changed. */
 static int choose(const char *title, const char **names, int n, int *v, int *key)
 {
@@ -913,26 +1470,32 @@ static int choose(const char *title, const char **names, int n, int *v, int *key
 
 int settings_run(void)
 {
-	int sel = 0, key, full = 1, per = rows_per_page(0), changed, i;
+	int sel = 0, key, full = 1, changed, i, tab = 0, tsel = 0, n;
 
 	list_key[0] = 0;                           /* the language may change the group names */
 	for (;;) {
 		s_fill();
 		gfx_fill(0, 0, SCREEN_W, SCREEN_H, 255);
 		gfx_header("Settings");
-		draw_rows(0, S_COUNT, sel, s_title, s_value, NULL);
+		n = s_tabs[tab].n;                     /* one tab at a time */
+		tsel = tsel < n ? tsel : n - 1;
+		sel = s_tabs[tab].items[tsel];
+		settings_tabs(tab);
+		setting_lines(&s_tabs[tab], tsel);     /* one line each, in every theme */
 		gfx_hints("Home", "Change", NULL, "Home");
 		disp_update(full);                 /* only what changed, unless full */
 		full = 0;
 		key = key_wait();
+		switch (key) {                         /* up/down in the tab, left/right between tabs */
+		case KUP:   tsel = (tsel + n - 1) % n; continue;
+		case KDOWN: tsel = (tsel + 1) % n; continue;
+		case KPREV: case KLEFT:  tab = (tab + S_TABS - 1) % S_TABS, tsel = 0; continue;
+		case KNEXT: case KRIGHT: tab = (tab + 1) % S_TABS, tsel = 0; continue;
+		}
 		switch (key) {
 		case KHOME: case KBACK: return SCR_HOME;
 		case KPOWER: return SCR_POWER;
 		case KNONE:  return SCR_USB;
-		case KUP:    sel = (sel + S_COUNT - 1) % S_COUNT; break;
-		case KDOWN:  sel = (sel + 1) % S_COUNT; break;
-		case KNEXT: case KRIGHT: sel = sel + per < S_COUNT ? sel + per : S_COUNT - 1; break;
-		case KPREV: case KLEFT:  sel = sel > per ? sel - per : 0; break;
 		case KOK:
 			changed = 0;
 			switch (sel) {
@@ -949,6 +1512,12 @@ int settings_run(void)
 				break;
 			}
 			case S_VIEW:    changed = choose(s_titles[sel], view_names, VIEWS, &set.view, &key); break;
+			case S_THEME:
+				if ((changed = choose(s_titles[sel], theme_names, THEMES, &set.theme, &key))) {
+					gfx_theme = set.theme;
+					tab = 2, tsel = 1;     /* stay on Theme, in Display */
+				}
+				break;
 			case S_FACE:    changed = choose(s_titles[sel], face_names, FACES, &set.face, &key); break;
 			case S_ALIGN:   changed = choose(s_titles[sel], align_names, ALIGNS, &set.align, &key); break;
 			case S_MARGIN:  changed = choose(s_titles[sel], margin_names, SET_MARGINS, &set.margin, &key); break;

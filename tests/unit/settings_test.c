@@ -43,6 +43,21 @@ static void sospensione_profonda(void)
 	CHECK(s.deep_sleep == SLEEP_OFF);
 }
 
+static void tema(void)
+{
+	struct settings s;
+
+	CHECK(def.theme == THEME_CODEX);
+	settings_parse(&s, "theme 0\n");
+	CHECK(s.theme == THEME_CLASSIC);
+	settings_parse(&s, "theme 1\n");
+	CHECK(s.theme == THEME_TACTICAL);
+	settings_parse(&s, "theme 2\n");
+	CHECK(s.theme == THEME_CODEX);
+	settings_parse(&s, "theme 3\n");                      /* a theme this version does not have */
+	CHECK(s.theme == THEME_CODEX);
+}
+
 static void riga_senza_valore(void)
 {
 	struct settings s;
@@ -59,7 +74,7 @@ static void andata_e_ritorno(void)
 	s.font = 6, s.margin = 0, s.spacing = 2, s.refresh = 4, s.status_bar = 0;
 	s.sort = SORT_AUTHOR, s.saver = SAVER_LOGO, s.face = FACE_SERIF, s.align = ALIGN_LEFT;
 	s.book_style = 0, s.view = VIEW_COVERS, s.reverse = 1, s.lr_keys = LR_PAGE, s.night = 1;
-	s.time_left = 0, s.deep_sleep = 1;
+	s.time_left = 0, s.deep_sleep = 1, s.theme = THEME_TACTICAL;
 	CHECK(settings_format(&s, buf, sizeof buf) == 0);
 	settings_parse(&back, buf);
 	CHECK(!memcmp(&s, &back, sizeof s));
@@ -79,6 +94,7 @@ static void chiave_di_impaginazione(void)
 	back = s;
 	back.sort = SORT_TITLE, back.saver = SAVER_LOGO, back.view = VIEW_COVERS, back.reverse = 1;
 	back.lr_keys = LR_PAGE, back.night = 1, back.time_left = 0, back.refresh = 0, back.deep_sleep = SLEEP_MEM;
+	back.theme = THEME_TACTICAL;
 	CHECK(settings_layout_key(&s) == settings_layout_key(&back));
 	back = s, back.face = FACE_SANS;
 	CHECK(settings_layout_key(&s) != settings_layout_key(&back));
@@ -131,6 +147,7 @@ int main(void)
 	RUN("Le chiavi sconosciute e i valori fuori intervallo si ignorano", valori_e_chiavi_sconosciute);
 	RUN("Gli ordinamenti delle versioni vecchie tornano al predefinito", ordinamenti_vecchi);
 	RUN("La sospensione profonda resta spenta finché non si sceglie; la leggera di prova torna spenta", sospensione_profonda);
+	RUN("Il tema è Codex finché non se ne sceglie un altro; un tema sconosciuto torna Codex", tema);
 	RUN("Una riga senza valore non ferma le altre", riga_senza_valore);
 	RUN("Ciò che si scrive si rilegge uguale", andata_e_ritorno);
 	RUN("Un buffer troppo piccolo è rifiutato, non tagliato", buffer_troppo_piccolo);

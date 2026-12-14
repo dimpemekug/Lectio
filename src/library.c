@@ -467,8 +467,8 @@ void lib_draw_grid(struct book *b, int n, int sel)
 		} else {
 			w = CELL_W, h = CELL_H, x = cx, y = cy;
 		}
-		if (i == sel)                          /* rounded black frame around the cover */
-			gfx_round_box(x - 7, y - 7, w + 14, h + 14, 12, 5, 0, 255);
+		if (i == sel)                          /* black frame around the cover */
+			gfx_shape_box(x - 7, y - 7, w + 14, h + 14, 12, 5, 0, 255);
 		if (b[i].is_dir)
 			folder_tile(x, y, w, h);
 		else if (px)
@@ -502,7 +502,17 @@ static void full_cover_path(const char *name, int w, int h, char *out, size_t n)
 		snprintf(end, n - (end - out), "-full.pgm");
 }
 
-static int full_cover_load(const char *path, int x, int y, int w, int h)
+/* Where a cover pw x ph goes in the box: centred, or (top, the box being
+ * h high but the cover fitted to a 4w-high one) across the top, cut at h. */
+static void cover_blit(const uint8_t *px, int pw, int ph, int stride, int x, int y, int w, int h, int top)
+{
+	if (top)
+		gfx_blit(px, pw, ph < h ? ph : h, stride, x + (w - pw) / 2, y);
+	else
+		gfx_blit(px, pw, ph, stride, x + (w - pw) / 2, y + (h - ph) / 2);
+}
+
+static int full_cover_load(const char *path, int x, int y, int w, int h, int top)
 {
 	FILE *f = fopen(path, "rb");
 	int pw, ph, ok = 0;
@@ -511,9 +521,9 @@ static int full_cover_load(const char *path, int x, int y, int w, int h)
 	if (!f)
 		return 0;
 	if (fscanf(f, "P5 %d %d 255", &pw, &ph) == 2 && fgetc(f) != EOF && pw > 0 && ph > 0 &&
-	    pw <= w && ph <= h && (px = malloc((size_t)pw * ph))) {
+	    pw <= w && ph <= (top ? 4 * w : h) && (px = malloc((size_t)pw * ph))) {
 		if (fread(px, 1, (size_t)pw * ph, f) == (size_t)pw * ph) {
-			gfx_blit(px, pw, ph, pw, x + (w - pw) / 2, y + (h - ph) / 2);
+			cover_blit(px, pw, ph, pw, x, y, w, h, top);
 			ok = 1;
 		}
 		free(px);
@@ -539,8 +549,9 @@ void lib_forget(const char *name)
 {
 	static const int sizes[][2] = {            /* the boxes lib_cover() is called with */
 		{ SCREEN_W, SCREEN_H },
-		{ SCREEN_W - 2 * UI_SIDE - 24, UI_HOME_TILE_H - 24 },
+		{ UI_HOME_COVER_W, UI_HOME_COVER_H },   /* Home, classic and Codex */
 		{ SCREEN_W - 2 * UI_SIDE - 24, UI_STATUS_TILE_H - 24 },
+		{ SCREEN_W, 4 * SCREEN_W },            /* lib_cover_top() across the screen */
 	};
 	char path[512];
 	int i;
@@ -564,8 +575,9 @@ int lib_grid_per_page(void)
 }
 
 /* The book's first page fitted in the box, cropped to what is drawn on it
- * (an EPUB cover is an image on an otherwise blank page). */
-int lib_cover(const char *name, int x, int y, int w, int h)
+ * (an EPUB cover is an image on an otherwise blank page). top: as wide as
+ * the box, its top part only (lib_cover_top). */
+static int cover_draw(const char *name, int x, int y, int w, int h, int top)
 {
 	char full[512];
 	fz_document *doc = NULL;
@@ -576,13 +588,14 @@ int lib_cover(const char *name, int x, int y, int w, int h)
 	int ok = 0;
 
 	char cached[512];
+	int fh = top ? 4 * w : h;                  /* the box the cover is fitted to */
 
-	full_cover_path(name, w, h, cached, sizeof cached);
-	if (full_cover_load(cached, x, y, w, h))   /* drawn before: no MuPDF */
+	full_cover_path(name, w, fh, cached, sizeof cached);
+	if (full_cover_load(cached, x, y, w, h, top))   /* drawn before: no MuPDF */
 		return 1;
 	snprintf(full, sizeof full, "%s/%s", USERSTORE_MNT, name);
-	if ((pm = epub_cover(full, w, h))) {       /* the cover the EPUB declares */
-		gfx_blit(pm->samples, pm->w, pm->h, pm->stride, x + (w - pm->w) / 2, y + (h - pm->h) / 2);
+	if ((pm = epub_cover(full, w, fh))) {      /* the cover the EPUB declares */
+		cover_blit(pm->samples, pm->w, pm->h, pm->stride, x, y, w, h, top);
 		full_cover_save(cached, pm);
 		fz_drop_pixmap(ctx, pm);
 		return 1;
@@ -600,7 +613,7 @@ int lib_cover(const char *name, int x, int y, int w, int h)
 
 		doc = fz_open_document(ctx, full);
 		if (fz_is_document_reflowable(ctx, doc))
-			fz_layout_document(ctx, doc, w, h, READER_EM);
+			fz_layout_document(ctx, doc, w, fh, READER_EM);
 		page = fz_load_page(ctx, doc, 0);
 		r = fz_bound_page(ctx, page);
 		dl = fz_new_display_list_from_page(ctx, page);
@@ -610,7 +623,7 @@ int lib_cover(const char *name, int x, int y, int w, int h)
 		bb = fz_intersect_rect(bb, r);
 		if (fz_is_empty_rect(bb) || bb.x1 - bb.x0 < 20 || bb.y1 - bb.y0 < 20)
 			bb = r;                            /* nothing drawn: the whole page */
-		s = fz_min(w / (bb.x1 - bb.x0), h / (bb.y1 - bb.y0));
+		s = fz_min(w / (bb.x1 - bb.x0), fh / (bb.y1 - bb.y0));
 		ir = fz_round_rect(fz_transform_rect(bb, fz_scale(s, s)));
 		pm = fz_new_pixmap_with_bbox(ctx, fz_device_gray(ctx), ir, NULL, 0);
 		fz_clear_pixmap_with_value(ctx, pm, 255);
@@ -618,7 +631,7 @@ int lib_cover(const char *name, int x, int y, int w, int h)
 		dev = fz_new_draw_device(ctx, fz_scale(s, s), pm);
 		fz_run_display_list(ctx, dl, dev, fz_identity, fz_infinite_rect, NULL);
 		fz_close_device(ctx, dev);
-		gfx_blit(pm->samples, pm->w, pm->h, pm->stride, x + (w - pm->w) / 2, y + (h - pm->h) / 2);
+		cover_blit(pm->samples, pm->w, pm->h, pm->stride, x, y, w, h, top);
 		full_cover_save(cached, pm);
 		ok = 1;
 	}
@@ -632,4 +645,14 @@ int lib_cover(const char *name, int x, int y, int w, int h)
 	fz_catch(ctx)
 		logmsg("cover %s: %s", name, fz_caught_message(ctx));
 	return ok;
+}
+
+int lib_cover(const char *name, int x, int y, int w, int h)
+{
+	return cover_draw(name, x, y, w, h, 0);
+}
+
+int lib_cover_top(const char *name, int x, int y, int w, int h)
+{
+	return cover_draw(name, x, y, w, h, 1);
 }

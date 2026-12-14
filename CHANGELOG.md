@@ -6,6 +6,49 @@ as written.
 
 ## Unreleased
 
+### Themes
+- Settings → Theme, three of them. *Codex*, new and the default: Lectio's own look, a
+  book's. Every text in Times; header titles in spaced small capitals between two fleurons
+  (❦) over a double rule; the key hints as words in italic.
+- Codex Home: a title page for the book you are reading (the cover in a ruled frame,
+  *Now reading*, the title, *by* the author, a hairline progress bar) under the day, then
+  an index with line icons, dotted leaders to how far you are and how many books there are.
+- Codex lists, menus and Settings: a black bookmark ribbon marks the choice, which is set
+  in italic; values in italic at the end of dotted leaders; popups and status screens are
+  pages in a double rule; the tabs are small capitals, the open one underlined. Sleep
+  screen with *Lectio logo*: a title page, LECTIO, a fleuron, *A library of your own*.
+- *Classic*, the look Lectio has always had, made tidier: Home is a gray card with the cover
+  of the book you are reading on the left and its title, author and progress on the right,
+  then the entries as pills with icons, the chosen one black and as wide as the list; the key
+  hints in gray pills, OK's black; a soft rule under the header; popups with a shadow; in the
+  Library a book begun shows its percentage over a rounded bar, *Finished* in a pill; in
+  Settings one line each with the value in a pill; the USB, Wi-Fi and covers screens in one
+  gray card; the sleep screen with *Lectio logo* is a book in a black disc, Lectio and the
+  book you are reading.
+- Or *Tactical*, a new one in the style of a
+  field device: a light header with a mark of two chevrons, the section's code on a black
+  plate (LIB, DIR, SYS, NET, I/O), the title in spaced capitals, the time (once the clock is
+  set) and the battery in cells; titles and key hints in spaced capitals, corners cut at 45
+  degrees, hairlines between rows.
+- Tactical Home: the cover of the book you are reading across the whole width, its top part,
+  in the corners of a sight, with the day ("SUN 13 DEC") and the progress on black plates; a
+  *Continue reading* card on it; a strip with how many books, how many begun and how many
+  finished; the other entries as rows with a number and an icon. With no book: a grid of
+  dots and a sight.
+- Settings in four tabs, in all three themes: Text, Reader, Display, System; left and right
+  change tab. In the Tactical theme each setting is one line with its value on the right;
+  on the chosen one the value is in a white box, with an arrow when OK opens a list, and a
+  panel under the lines says what the setting does.
+- Tactical Library: the tabs in spaced capitals; a book begun shows its percentage over a
+  gauge of five cells.
+- Tactical sleep screen with *Lectio logo*: white on black, the mark, LECTIO, *Personal
+  archive*, the book you are reading with how far you are, the battery and the key that
+  wakes it.
+- Everything around the books follows it: titles in roman in lists and menus, popups with a
+  black title band, the USB, Wi-Fi, power-off and covers screens in the corners of a sight
+  with their title on a plate, the end of a game on a plate.
+- The book's pages and the game boards are the same in every theme.
+
 ### Deep sleep (to be tried on the Kindle)
 - After each resume the CPU clock is set right again: by the i.MX50 kernel's source, a
   suspend leaves cpufreq believing the CPU is at 800 MHz while it runs at 160, and then it

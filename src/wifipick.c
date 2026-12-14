@@ -168,15 +168,22 @@ static void draw_list(int sel, int full)
 			        i == n_nets ? "A hidden network: type its name" : NULL, NULL, i == sel);
 			continue;
 		}
-		if (i == sel)
-			gfx_round(x, y, w, h, UI_ROW_R, 0);
+		if (CODEX) {                           /* like gfx_row: a ribbon, roman names */
+			fg = 0;
+			if (i == sel)
+				gfx_ribbon(x + 2, y + 2, h - 4, 0);
+		} else if (i == sel)
+			gfx_shape(x, y, w, h, UI_ROW_R, 0);
+		else if (TACTICAL)                    /* like gfx_row: a hairline */
+			gfx_fill(x + 10, y + h + 2, w - 20, 1, 0);
 		shown_name(nets[i].ssid, name, sizeof name);
-		gfx_text_fit_as_is(x + 16, y + h / 2 - 2, UI_ROW_PX, fg, name, w - 32 - 60, 1);
+		gfx_text_fit_as_is(x + 16 + 6 * CODEX, y + h / 2 - 2, UI_ROW_PX + TACTICAL + 2 * CODEX, fg, name,
+		                   w - 32 - 60, gfx_theme == LOOK_CLASSIC);
 		if (!strcmp(nets[i].ssid, saved_ssid))
 			snprintf(sub, sizeof sub, "%s  \xc2\xb7  %s", tr(security_name(nets[i].security)), tr("Saved"));
 		else
 			snprintf(sub, sizeof sub, "%s", tr(security_name(nets[i].security)));
-		gfx_text_fit_as_is(x + 16, y + h / 2 + UI_SMALL_PX + 4, UI_SMALL_PX, fg, sub, w - 32 - 60, 0);
+		gfx_text_fit_as_is(x + 16 + 6 * CODEX, y + h / 2 + UI_SMALL_PX + 4, UI_SMALL_PX, fg, sub, w - 32 - 60, 0);
 		bars(x + w - 14, y + h / 2 + 13, wifi_bars(nets[i].dbm), fg);
 	}
 	if (!n_nets) {
@@ -207,9 +214,9 @@ static void key_box(int x, int y, int w, const char *label, int as_is, int selec
 	int tw = as_is ? gfx_text_w_as_is(label, px, 1) : gfx_text_w_bold(label, px);
 
 	if (selected)
-		gfx_round(x, y, w, KB_KEY_H, 12, 0);
+		gfx_shape(x, y, w, KB_KEY_H, 12, 0);
 	else
-		gfx_round_box(x, y, w, KB_KEY_H, 12, 2, 0, 255);
+		gfx_shape_box(x, y, w, KB_KEY_H, 12, 2, 0, 255);
 	if (as_is)
 		gfx_text_fit_as_is(x + (w - tw) / 2, y + KB_KEY_H / 2 + px / 3, px, fg, label, w - 6, 1);
 	else
@@ -225,7 +232,7 @@ static void draw_keyboard(const struct osk *k, const char *title, const char *no
 	gfx_fill(0, 0, SCREEN_W, SCREEN_H, 255);
 	gfx_header(HEADER);
 	gfx_text_fit_as_is(UI_SIDE + 4, 98, UI_TITLE_PX - 2, 0, title, SCREEN_W - 2 * UI_SIDE - 8, 1);
-	gfx_round_box(fx, fy, fw, fh, 14, 3, 0, 255);
+	gfx_shape_box(fx, fy, fw, fh, 14, 3, 0, 255);
 	if (k->hidden) {
 		size_t i, len = strlen(k->text);
 		for (i = 0; i < len; i++)
