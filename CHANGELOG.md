@@ -74,6 +74,7 @@ as written.
   again; Home works meanwhile. At most once a week, or whenever the clock is not real. With
   no time zone from a browser yet, Italian takes Rome's. Opening Wi-Fi transfer, the USB
   cable, deep sleep and switching off stop it. What it did: `.lectio/wifi-time-log.txt`.
+  Tried on the Kindle.
 
 ### Bookmarks from the Kindle's own software
 - `scripts/kindle_bookmarks.py` brings the bookmarks kept by Amazon's software in the
@@ -121,6 +122,8 @@ browser, library updated on leaving.
   save is off while associating: with it on, the Kindle 4 kept disconnecting.
 
 ### System
+- Settings refresh the rows that change with the gray waveform: the fast 1-bit one left
+  ghosts of the text while moving through them, in every theme.
 - Amazon's Wi-Fi driver, firmware and wpa_supplicant are in the system image (copied from
   your backup by the build), loaded only while Wi-Fi is on.
 - **Wi-Fi test**: an empty `lectio-flash/WIFI_TEST` and the network in `.lectio/wifi.txt`

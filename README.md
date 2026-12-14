@@ -44,6 +44,7 @@ See **[Credits](#credits)**.
 | 🔌 **USB drive** | Plug into any computer and copy books on. |
 | 📶 **Wi-Fi transfer** | Choose your network on the Kindle and type its password on the on-screen keyboard, then open the address it shows in a browser on your phone or computer and type the PIN on the Kindle's screen: send books (choose them or drop them on the page), download them, delete them. Wi-Fi is on only on that screen, and for a few seconds at start to set the clock from the network (once a week; Settings → System). |
 | 🎮 **Games** | Sudoku, Checkers, and Chess with its strength set by Elo. |
+| 🕰️ **Clock** | Set at start from the network saved for Wi-Fi transfer (NTP, at most once a week, Settings → System → Time from the network), or by the browser that opens the transfer page. Kept by the battery-backed clock through power off. |
 | 🌍 **Languages** | English and Italian. |
 
 Everything Lectio keeps (positions, bookmarks, settings, covers, a log) lives on the USB drive in a `.lectio`
