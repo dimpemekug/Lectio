@@ -6,6 +6,8 @@
 #   sh /etc/wifi.sh off    disconnect and unload the driver
 #   sh /etc/wifi.sh scan   list the networks in range in /tmp/wifi/scan, then off
 #                          (state "scanning", then "scanned N" or "failed STEP")
+#   sh /etc/wifi.sh time   connect, set the clock from an NTP server, then off
+#                          (state "timing", then "timed" or "failed STEP")
 #   sh /etc/wifi.sh test   connect once, ping the gateway, switch off again
 # on and off write what they do to .lectio/wifi-log.txt; test writes its report to
 # lectio-flash/wifi-test.log (rc.local starts it for lectio-flash/WIFI_TEST).
@@ -23,6 +25,10 @@ DEBUG=$US/.lectio/wifi-debug.txt
 # the arguments of Amazon's /etc/init.d/wifi
 AR6K_ARGS="bmienable=1 wlaninitmode=3 enable_diversity=1"
 WIFI_PSK=${WIFI_PSK:-glibc wpa_passphrase}
+# NTP servers, tried in turn; the last one by address, for a network whose DNS
+# does not answer (time.cloudflare.com)
+NTP_SERVERS=${NTP_SERVERS:-"pool.ntp.org time.cloudflare.com 162.159.200.1"}
+NTP_S=${NTP_S:-15}               # seconds for each server
 
 # glibc PROG ARGS: one of Amazon's tools, through its own loader and libraries
 glibc() {
@@ -340,11 +346,76 @@ wifi_scan() {
 	sync
 }
 
+# ntp_once SERVER: busybox ntpd sets the clock from SERVER and quits; stopped
+# after NTP_S seconds. Status 0 if it set it.
+ntp_once() {
+	ntpd -q -n -p "$1" > $RUN/out 2>&1 &
+	p=$!
+	echo $p > $RUN/ntpd.pid                    # for wifi_down, if Lectio stops us
+	i=0
+	while kill -0 $p 2> /dev/null && [ $i -lt "$NTP_S" ]; do
+		sleep 1
+		i=$((i + 1))
+	done
+	kill $p 2> /dev/null && { log "$1: no answer in $NTP_S s"; wait $p 2> /dev/null; return 1; }
+	wait $p
+	rc=$?
+	rm -f $RUN/ntpd.pid
+	logfile $RUN/out 3
+	return $rc
+}
+
+# wifi_time: the clock from the network, for Lectio at start (main.c); its own
+# log, .lectio/wifi-time-log.txt. Lectio then writes the clock to the RTC.
+wifi_time() {
+	mkdir -p $RUN
+	[ -d $RUN/busy ] && wifi_down              # left on by a Lectio that stopped
+	TMPLOG=$RUN/time.log
+	LOG=$US/.lectio/wifi-time-log.txt
+	mkdir -p $RUN/busy
+	: > $TMPLOG
+	T0=$(cut -d' ' -f1 /proc/uptime)
+	echo "$T0" > $RUN/t0
+	state timing
+	STEP="configuration"
+	log "Time from the network, clock now $(date -u '+%Y-%m-%d %H:%M:%S') UTC"
+	if ! wifi_conf "$NET_FILE" > $RUN/wpa.conf 2> $RUN/err; then
+		log "$(cat $RUN/err)"
+		state "failed configuration $(cat $RUN/err)"
+		rmdir $RUN/busy 2> /dev/null
+		return 1
+	fi
+	log "network: $SSID"
+	ok=1
+	if wifi_on; then
+		STEP="ntp"
+		for s in $NTP_SERVERS; do
+			if ntp_once "$s"; then
+				log "clock set from $s: $(date -u '+%Y-%m-%d %H:%M:%S') UTC"
+				ok=0
+				break
+			fi
+		done
+	fi
+	if [ $ok = 0 ]; then
+		state timed
+	else
+		log "failed at the $STEP step"
+		state "failed $STEP"
+	fi
+	wifi_off
+	rm -f $RUN/wpa.conf
+	rmdir $RUN/busy 2> /dev/null
+	sync
+	return $ok
+}
+
 wifi_down() {
 	mkdir -p $RUN
 	TMPLOG=$RUN/on.log
 	LOG=$US/.lectio/wifi-log.txt
 	T0=$(cat $RUN/t0 2> /dev/null || cut -d' ' -f1 /proc/uptime)
+	[ -f $RUN/ntpd.pid ] && kill "$(cat $RUN/ntpd.pid)" 2> /dev/null && rm -f $RUN/ntpd.pid
 	wifi_off
 	log "$(mem_free) kB free"
 	rm -f $RUN/wpa.conf $RUN/state
@@ -359,5 +430,6 @@ on) wifi_up ;;
 scan) wifi_scan ;;
 off) wifi_down ;;
 test) wifi_test ;;
-*) echo "usage: wifi.sh on|off|scan|test" >&2; exit 1 ;;
+time) wifi_time ;;
+*) echo "usage: wifi.sh on|off|scan|time|test" >&2; exit 1 ;;
 esac

@@ -1245,12 +1245,12 @@ int folders_run(void)
 /* ---- Settings ------------------------------------------------------------------- */
 
 enum { S_LANG, S_VIEW, S_THEME, S_FONT, S_FACE, S_ALIGN, S_STYLE, S_MARGIN, S_SPACING, S_REFRESH, S_STATUS,
-       S_TIME, S_LR, S_NIGHT, S_SAVER, S_DEEP, S_BATTERY, S_COUNT };
+       S_TIME, S_LR, S_NIGHT, S_SAVER, S_DEEP, S_BATTERY, S_NETTIME, S_COUNT };
 
 static const char *s_titles[S_COUNT] = {
 	"Language", "Library view", "Theme", "Font size", "Typeface", "Alignment", "Book's own style", "Margins",
 	"Line spacing", "Full refresh", "Status bar", "Time left", "5-way left/right", "Night mode",
-	"Sleep screen", "Deep sleep", "Battery",
+	"Sleep screen", "Deep sleep", "Battery", "Time from the network",
 };
 static const char *view_names[VIEWS] = { "List", "Covers" };
 static const char *theme_names[THEMES] = { "Classic", "Tactical", "Codex" };
@@ -1281,13 +1281,14 @@ static const char *s_help[S_COUNT] = {
 	"What the screen shows while the Kindle sleeps.",
 	"Sleep with the CPU off: the battery lasts longer, and only the power key wakes it.",
 	"The charge, and what the battery is doing now. OK shows the details.",
+	"At start, with the network saved for Wi-Fi transfer, Lectio connects for a few seconds to set the clock, at most once a week.",
 };
 
 /* 0: OK switches it; 1: OK opens a list; 2: OK shows a box. */
 static int s_kind(int item)
 {
 	switch (item) {
-	case S_STYLE: case S_STATUS: case S_TIME: case S_NIGHT: case S_DEEP: return 0;
+	case S_STYLE: case S_STATUS: case S_TIME: case S_NIGHT: case S_DEEP: case S_NETTIME: return 0;
 	case S_BATTERY: return 2;
 	default: return 1;
 	}
@@ -1330,6 +1331,7 @@ static void s_fill(void)
 	snprintf(s_values[S_NIGHT], 48, "%s", tr(onoff[set.night]));
 	snprintf(s_values[S_SAVER], 48, "%s", tr(saver_names[set.saver]));
 	snprintf(s_values[S_DEEP], 48, "%s", tr(onoff[set.deep_sleep == SLEEP_MEM]));
+	snprintf(s_values[S_NETTIME], 48, "%s", tr(onoff[set.net_time]));
 	if (!battery_read(&pct, &mah, &ma))
 		snprintf(s_values[S_BATTERY], 48, "%d%%", pct);
 	else
@@ -1341,7 +1343,7 @@ static const struct s_tab { const char *name; int n; int items[8]; } s_tabs[] = 
 	{ "Text",    6, { S_FONT, S_FACE, S_ALIGN, S_STYLE, S_MARGIN, S_SPACING } },
 	{ "Reader",  5, { S_STATUS, S_TIME, S_LR, S_NIGHT, S_REFRESH } },
 	{ "Display", 4, { S_LANG, S_THEME, S_VIEW, S_SAVER } },
-	{ "System",  2, { S_DEEP, S_BATTERY } },
+	{ "System",  3, { S_DEEP, S_NETTIME, S_BATTERY } },
 };
 #define S_TABS (int)(sizeof s_tabs / sizeof *s_tabs)
 
@@ -1529,6 +1531,13 @@ int settings_run(void)
 			case S_TIME:    set.time_left = !set.time_left, changed = 1; break;
 			case S_NIGHT:   set.night = !set.night, changed = 1; break;
 			case S_DEEP:    set.deep_sleep = set.deep_sleep == SLEEP_MEM ? SLEEP_OFF : SLEEP_MEM, changed = 1; break;
+			case S_NETTIME:
+				set.net_time = !set.net_time, changed = 1;
+				if (set.net_time)          /* at once, if it is due */
+					net_time_start();
+				else
+					net_time_stop();
+				break;
 			case S_FONT: {
 				char lines[SET_FONTS][16];
 				const char *names[SET_FONTS];

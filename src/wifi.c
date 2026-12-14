@@ -274,9 +274,38 @@ static char *slurp(const char *path)
 #ifdef HOST
 
 static struct wifi_state host;
+static int host_time;                          /* "wifi.sh time" pretended to run */
+
+int wifi_time_start(void)
+{
+	host_time = 1;
+	printf("[wifi time]\n");
+	fflush(stdout);
+	return 0;
+}
+
+int wifi_time_poll(void)
+{
+	const char *ok = getenv("LECTIO_WIFI_TIME");
+
+	if (!host_time)
+		return -1;
+	host_time = 0;
+	return ok && !strcmp(ok, "ok") ? 1 : -1;
+}
+
+void wifi_time_stop(void)
+{
+	if (!host_time)
+		return;
+	host_time = 0;
+	printf("[wifi time stopped]\n");
+	fflush(stdout);
+}
 
 int wifi_scan_start(void)
 {
+	wifi_time_stop();
 	printf("[wifi scan]\n");
 	fflush(stdout);
 	return 0;
@@ -306,6 +335,7 @@ int wifi_start(void)
 	const char *fail = getenv("LECTIO_WIFI_FAIL"), *ip = getenv("LECTIO_WIFI_IP");
 	char text[200];
 
+	wifi_time_stop();
 	if (fail && *fail)
 		snprintf(text, sizeof text, "failed %s pretended by LECTIO_WIFI_FAIL", fail);
 	else                                       /* LECTIO_WIFI_IP: the address shown (screenshots) */
@@ -329,6 +359,7 @@ void wifi_stop(void)
 
 static pid_t on_pid;                           /* "wifi.sh on", while it runs */
 static pid_t scan_pid;                         /* "wifi.sh scan", while it runs */
+static pid_t time_pid;                         /* "wifi.sh time", while it runs */
 
 static pid_t script(const char *what)
 {
@@ -341,8 +372,43 @@ static pid_t script(const char *what)
 	return pid;
 }
 
+int wifi_time_start(void)
+{
+	unlink(WIFI_STATE_FILE);
+	time_pid = script("time");
+	return time_pid > 0 ? 0 : -1;
+}
+
+int wifi_time_poll(void)
+{
+	char *text;
+	int st, ok;
+
+	if (time_pid <= 0)
+		return -1;
+	if (waitpid(time_pid, &st, WNOHANG) != time_pid)
+		return 0;
+	time_pid = 0;                              /* done, and Wi-Fi is off again */
+	text = slurp(WIFI_STATE_FILE);
+	ok = text && !strncmp(text, "timed", 5);
+	free(text);
+	return ok ? 1 : -1;
+}
+
+void wifi_time_stop(void)
+{
+	if (time_pid <= 0)
+		return;
+	kill(time_pid, SIGTERM);
+	waitpid(time_pid, NULL, 0);
+	time_pid = 0;
+	if (system("sh " WIFI_SCRIPT " off"))
+		logmsg("wifi: wifi.sh off failed");
+}
+
 int wifi_scan_start(void)
 {
+	wifi_time_stop();
 	unlink(WIFI_STATE_FILE);
 	unlink(WIFI_SCAN_FILE);
 	scan_pid = script("scan");
@@ -387,6 +453,7 @@ int wifi_start(void)
 {
 	pid_t pid;
 
+	wifi_time_stop();
 	unlink(WIFI_STATE_FILE);
 	if ((pid = script("on")) < 0)
 		return -1;

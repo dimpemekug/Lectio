@@ -18,9 +18,11 @@ for a in sh awk cat chmod cp cut dd dirname echo grep head ln losetup ls mkdir m
          date dmesg kill ping sed tail rmdir touch; do
 	ln -s busybox $R/bin/$a
 done
-for a in mdev insmod rmmod ifconfig route udhcpc; do
+for a in mdev insmod rmmod ifconfig route udhcpc ntpd; do
 	ln -s ../bin/busybox $R/sbin/$a
 done
+# the DNS servers from the last DHCP lease (rootfs/etc/udhcpc.sh); / is read-only
+ln -s /tmp/wifi/resolv.conf $R/etc/resolv.conf
 # flat /lib/modules/NAME.ko, loaded with insmod (rc.local, config.h)
 for m in $(grep -v '^#' rootfs/etc/modules | cut -d' ' -f1) g_file_storage; do
 	ko=$(find build/stock-modules -name "$m.ko" | head -1)

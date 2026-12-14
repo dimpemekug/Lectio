@@ -57,5 +57,13 @@ void wifi_stop(void);                          /* also while still connecting */
 int wifi_scan_start(void);
 int wifi_scan_poll(struct wifi_net *nets, int max, int *n, struct wifi_state *s);
 void wifi_scan_stop(void);                     /* a scan still running: stopped, Wi-Fi off */
+/* "wifi.sh time" in the background, for main.c at start: 0 started.
+ * wifi_time_poll: 0 still running, 1 the clock was set from the network,
+ * -1 failed or not running. wifi_time_stop: a run stopped, Wi-Fi off;
+ * wifi_start and wifi_scan_start call it first. On the PC LECTIO_WIFI_TIME=ok
+ * pretends it worked (the clock is left as it is); anything else fails. */
+int wifi_time_start(void);
+int wifi_time_poll(void);
+void wifi_time_stop(void);
 
 #endif

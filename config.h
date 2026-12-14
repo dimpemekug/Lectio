@@ -225,6 +225,7 @@
 #define SETTINGS_FILE       STATE_DIR "/settings"
 #define CLOCK_FILE          STATE_DIR "/clock"     /* the last real time known (clock.h) */
 #define TZ_FILE             STATE_DIR "/timezone"  /* POSIX TZ from the browser that set the clock */
+#define NET_TIME_FILE       STATE_DIR "/net-time"  /* when the time last came from the network */
 #define RTC_DEV             "/dev/rtc0"            /* the PMIC's RTC, read by the kernel at boot */
 #define BOOKMARK_FILE       STATE_DIR "/bookmarks"
 #define HIGHLIGHT_FILE      STATE_DIR "/highlights"  /* passages highlighted, per book */
@@ -251,7 +252,7 @@
 #define USB_ONLINE_PATHS    { "/sys/devices/platform/fsl-usb2-udc/connected", 0 }
 /* Wi-Fi transfer (transfer.c, wifi.c, httpd.c; NOTES.md, Wi-Fi) */
 #define WIFI_TXT            STATE_DIR "/wifi.txt"      /* ssid= and password=: chosen on the Kindle or written on a computer */
-#define WIFI_SCRIPT         "/etc/wifi.sh"             /* rootfs/etc/wifi.sh: on, off, scan */
+#define WIFI_SCRIPT         "/etc/wifi.sh"             /* rootfs/etc/wifi.sh: on, off, scan, time */
 #define WIFI_STATE_FILE     "/tmp/wifi/state"          /* written by "wifi.sh on" */
 #define WIFI_SCAN_FILE      "/tmp/wifi/scan"           /* written by "wifi.sh scan" */
 #define WIFI_SCAN_MS        60000  /* wifi.sh scan gives up by itself before: driver 30 s, scan ~15 s */

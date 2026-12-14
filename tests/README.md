@@ -210,3 +210,11 @@ Dopo un'installazione (`make release`, INSTALL.md), con un libro lungo e uno PDF
     filetto grigio dell'intestazione si leggono come grigi puliti (senza retino rumoroso), le
     pillole dei valori nelle Impostazioni restano leggibili, lo screensaver «Logo Lectio»
     mostra il cerchio nero col libro e la scheda del libro in lettura.
+19. **Ora dalla rete**: con una rete salvata in `.lectio/wifi.txt` e Impostazioni → Sistema
+    → Ora dalla rete attiva, cancellare `.lectio/net-time` e riavviare. La Home compare
+    subito; entro un minuto `.lectio/wifi-time-log.txt` dice «clock set from …», il log
+    «clock: set from the network» e l'ora in alto (tema Tattico) è giusta. Spegnere e
+    riaccendere: l'ora resta e non si ricollega (meno di una settimana). Con il router
+    spento: il log dice «no time from the network» e il Wi-Fi si spegne. Aprire
+    «Trasferimento Wi-Fi» subito dopo l'avvio: la sincronizzazione si ferma e la schermata
+    funziona come sempre.

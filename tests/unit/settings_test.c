@@ -58,6 +58,17 @@ static void tema(void)
 	CHECK(s.theme == THEME_CODEX);
 }
 
+static void ora_dalla_rete(void)
+{
+	struct settings s;
+
+	CHECK(def.net_time == 1);
+	settings_parse(&s, "net_time 0\n");
+	CHECK(s.net_time == 0);
+	settings_parse(&s, "net_time 2\n");                    /* out of range: the default */
+	CHECK(s.net_time == 1);
+}
+
 static void riga_senza_valore(void)
 {
 	struct settings s;
@@ -148,6 +159,7 @@ int main(void)
 	RUN("Gli ordinamenti delle versioni vecchie tornano al predefinito", ordinamenti_vecchi);
 	RUN("La sospensione profonda resta spenta finché non si sceglie; la leggera di prova torna spenta", sospensione_profonda);
 	RUN("Il tema è Codex finché non se ne sceglie un altro; un tema sconosciuto torna Codex", tema);
+	RUN("L'ora dalla rete è attiva finché non si spegne", ora_dalla_rete);
 	RUN("Una riga senza valore non ferma le altre", riga_senza_valore);
 	RUN("Ciò che si scrive si rilegge uguale", andata_e_ritorno);
 	RUN("Un buffer troppo piccolo è rifiutato, non tagliato", buffer_troppo_piccolo);

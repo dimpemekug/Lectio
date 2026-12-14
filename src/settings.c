@@ -37,6 +37,7 @@ static int *f_night(struct settings *s)   { return &s->night; }
 static int *f_time(struct settings *s)    { return &s->time_left; }
 static int *f_deep(struct settings *s)    { return &s->deep_sleep; }
 static int *f_theme(struct settings *s)   { return &s->theme; }
+static int *f_net_time(struct settings *s) { return &s->net_time; }
 
 static const struct field fields[] = {
 	{ "font", f_font, SET_FONTS },
@@ -56,6 +57,7 @@ static const struct field fields[] = {
 	{ "time_left", f_time, 2 },
 	{ "deep_sleep", f_deep, SLEEP_MODES },
 	{ "theme", f_theme, THEMES },
+	{ "net_time", f_net_time, 2 },
 };
 #define NFIELDS (int)(sizeof fields / sizeof *fields)
 

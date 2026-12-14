@@ -841,6 +841,39 @@ class Sistema(E2E):
         s.press("h")                           # Home, classic again
         self.assert_golden(s.frame()[0], "home_dopo_tattico")
 
+    def test_ora_dalla_rete_all_avvio(self):
+        """Con una rete salvata Lectio chiede l'ora alla rete all'avvio, la salva e prende il fuso di Roma"""
+        s = self.session(lang="it", env={"LECTIO_WIFI_TIME": "ok"},
+                         prepare=lambda s: s.write(".lectio/wifi.txt", WIFI_TXT))
+        s.press("s")                           # a key: the answer is read while waiting for keys
+        log = s.read(".lectio/log.txt")
+        self.assertIn("clock: asking the network for the time (Casa)", log)
+        self.assertIn("clock: set from the network", log)
+        self.assertTrue((s.read(".lectio/net-time") or "").strip().isdigit())
+        self.assertEqual((s.read(".lectio/timezone") or "").strip(), "CET-1CEST,M3.5.0,M10.5.0/3")
+
+    def test_ora_dalla_rete_non_ogni_volta(self):
+        """L'ora presa dalla rete da poco non si chiede di nuovo; senza rete salvata o spenta mai"""
+        now = str(int(time.time()) - 3600)
+        s = self.session(prepare=lambda s: (s.write(".lectio/wifi.txt", WIFI_TXT),
+                                            s.write(".lectio/net-time", now + "\n")))
+        s.press("s")
+        self.assertNotIn("asking the network", s.read(".lectio/log.txt"))
+        s = self.session()                     # no wifi.txt
+        s.press("s")
+        self.assertNotIn("asking the network", s.read(".lectio/log.txt"))
+        s = self.session(prepare=lambda s: (s.write(".lectio/wifi.txt", WIFI_TXT),
+                                            s.write(".lectio/settings", "net_time 0\n")))
+        s.press("s")
+        self.assertNotIn("asking the network", s.read(".lectio/log.txt"))
+
+    def test_ora_dalla_rete_che_non_risponde(self):
+        """Se la rete non dà l'ora Lectio lo scrive nel log e non cambia nulla"""
+        s = self.session(prepare=lambda s: s.write(".lectio/wifi.txt", WIFI_TXT))
+        s.press("s")
+        self.assertIn("clock: no time from the network", s.read(".lectio/log.txt"))
+        self.assertIsNone(s.read(".lectio/net-time"))
+
     def test_impostazioni_rovinate(self):
         """Un file di impostazioni rovinato non ferma Lectio"""
         s = self.session(prepare=lambda s: s.write(".lectio/settings", "font zzz\n\0\0garbage\nnight\n"))

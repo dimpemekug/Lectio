@@ -67,3 +67,17 @@ int clock_day_label(int wday, int mday, int mon, int italian, char *out, size_t 
 	w = snprintf(out, n, "%s %d %s", days[italian][wday], mday, months[italian][mon]);
 	return w < 0 || (size_t)w >= n ? -1 : 0;
 }
+
+int clock_sync_due(long long now, long long last, int enabled, int has_network)
+{
+	if (!enabled || !has_network)
+		return 0;
+	if (!clock_valid(now) || last <= 0 || now < last)
+		return 1;
+	return now - last > CLOCK_SYNC_DAYS * 86400LL;
+}
+
+const char *clock_default_tz(int italian)
+{
+	return italian ? "CET-1CEST,M3.5.0,M10.5.0/3" : NULL;
+}

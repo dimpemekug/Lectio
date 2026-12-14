@@ -93,6 +93,7 @@ disassembled from this unit's backup (`p1.img`, `/usr/bin/powerd`, settings in
 | RTC | `rtc-mxc_v2` (PMIC MC13892), `/dev/rtc0`; the stock kernel has `CONFIG_RTC_HCTOSYS=y` from `rtc0`, so the system clock comes from it at boot. Unset, it counts from January 1970 (the log's times were ~1.2 million) | DOC (defconfig, log) |
 | Stock | powerd keeps the time in `/var/local/system/last_time` (`SYS_TIME_FILE`) and sets it back if needed; the framework set the time from the network | DOC (powerd, kdb) |
 | Lectio | the Wi-Fi transfer page posts the device's time and zone to `/time`; Lectio calls `settimeofday`, `RTC_SET_TIME` on `/dev/rtc0`, and keeps `.lectio/clock` and `.lectio/timezone` (POSIX TZ, `clock.c`). At start a clock behind `.lectio/clock` is set to it | TBD on the Kindle |
+| Lectio, network | at start, if due (`clock_sync_due`: never, a week ago, or the clock not real) and `.lectio/wifi.txt` names a network: `wifi.sh time` connects, busybox `ntpd -q -n -p` (pool.ntp.org, time.cloudflare.com, 162.159.200.1; 15 s each) sets the system clock, then Wi-Fi off; Lectio writes the RTC and `.lectio/net-time`. DNS from the DHCP lease in `/tmp/wifi/resolv.conf`, which `/etc/resolv.conf` points to (the root is read-only) | TBD on the Kindle |
 
 ## Wi-Fi
 Used only by Home → Wi-Fi transfer (`src/transfer.c`): Lectio runs `sh /etc/wifi.sh on` in

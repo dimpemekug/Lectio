@@ -21,6 +21,7 @@
 #include "cpuboost.h"
 #include "suspend.h"
 #include "clock.h"
+#include "wifi.h"
 #include <sys/time.h>
 #ifdef __linux__
 #include <sys/ioctl.h>
@@ -353,6 +354,81 @@ static void clock_start(void)
 		logmsg("clock: not set yet; open the Wi-Fi transfer page to set it");
 }
 
+/* ---- the time from the network (clock_sync_due, "wifi.sh time") ----------- */
+
+static int net_time_on;                        /* "wifi.sh time" running */
+
+/* At start, or when the setting is switched on: ask the network for the time
+ * in the background, if it is due. The keys go on working meanwhile. */
+void net_time_start(void)
+{
+	char text[512] = "", ssid[64];
+	long long last = 0;
+	FILE *f;
+	int has;
+
+	if (net_time_on)
+		return;
+	if ((f = fopen(WIFI_TXT, "r"))) {
+		size_t n = fread(text, 1, sizeof text - 1, f);
+		text[n] = 0;
+		fclose(f);
+	}
+	has = wifi_txt_ssid(text, ssid, sizeof ssid);
+	if ((f = fopen(NET_TIME_FILE, "r"))) {
+		if (fscanf(f, "%lld", &last) != 1)
+			last = 0;
+		fclose(f);
+	}
+	if (!clock_sync_due((long long)time(NULL), last, set.net_time, has))
+		return;
+	if (wifi_time_start()) {
+		logmsg("clock: could not start wifi.sh time");
+		return;
+	}
+	net_time_on = 1;
+	logmsg("clock: asking the network for the time (%s)", ssid);
+}
+
+/* Each wait for a key: the answer, if it came. */
+static void net_time_poll(void)
+{
+	char text[80];
+	long long now;
+	const char *tz;
+	int r;
+
+	if (!net_time_on || !(r = wifi_time_poll()))
+		return;
+	net_time_on = 0;
+	now = (long long)time(NULL);
+	if (r < 0 || !clock_valid(now)) {
+		logmsg("clock: no time from the network (.lectio/wifi-time-log.txt)");
+		return;
+	}
+	clock_write(now);                          /* ntpd set the system clock; now the RTC */
+	snprintf(text, sizeof text, "%lld\n", now);
+	file_put(CLOCK_FILE, text);
+	file_put(NET_TIME_FILE, text);
+	if (access(TZ_FILE, F_OK) && (tz = clock_default_tz(lang_italian()))) {
+		snprintf(text, sizeof text, "%s\n", tz);   /* no browser gave one yet */
+		file_put(TZ_FILE, text);
+		tz_use(tz);
+	}
+	logmsg("clock: set from the network to %lld", now);
+}
+
+/* Before the Wi-Fi is needed elsewhere, the drive goes to a computer, or the
+ * Kindle sleeps or switches off. */
+void net_time_stop(void)
+{
+	if (!net_time_on)
+		return;
+	wifi_time_stop();
+	net_time_on = 0;
+	logmsg("clock: time from the network stopped");
+}
+
 /* The kernel's messages from the last suspend on, into SUSPEND_KLOG (only
  * the last suspend: the file is replaced each time). */
 static void save_klog(void)
@@ -484,6 +560,8 @@ static void screensaver(void)
 	int i, shown = 0, c = 0;
 
 	reader_flush();                        /* the position, before the device may sleep */
+	if (suspend_state(set.deep_sleep))
+		net_time_stop();                   /* no Wi-Fi through a suspend */
 	clock_save();
 	memcpy(saved, screen, sizeof saved);
 	gfx_fill(0, 0, SCREEN_W, SCREEN_H, 255);
@@ -523,6 +601,7 @@ int input_next(int timeout_ms)
 	int c = input_raw(timeout_ms);
 	long t = now_ms();
 
+	net_time_poll();
 	if (!last_key)
 		last_key = t;
 	if (c >= 0 ? cpuboost_key(&boost, t) : cpuboost_idle(&boost, t, CPU_BOOST_MS))
@@ -577,6 +656,7 @@ static void power_off(void)
 
 	if (!battery_read(&pct, &mah, &ma))
 		snprintf(batt, sizeof batt, tr("Battery: %d%%"), pct);
+	net_time_stop();
 	clock_save();
 	gfx_status("Lectio", last ? -1 : ICON_POWER, "Lectio is off", lines, 2);
 	if (!last || !lib_cover(last, UI_SIDE + 12, UI_HEADER_H + 12, SCREEN_W - 2 * UI_SIDE - 24,
@@ -602,6 +682,7 @@ static void usb_mode(void)
 	struct statvfs v;
 	int pct, mah, ma;
 
+	net_time_stop();                          /* nothing more written to the drive */
 	if (!statvfs(USERSTORE_MNT, &v))          /* before the computer takes the drive */
 		snprintf(room, sizeof room, tr("Free space: %ld MB  \xc2\xb7  %d books"),
 		         (long)((unsigned long long)v.f_bavail * v.f_frsize / 1048576), browse_count());
@@ -688,6 +769,7 @@ static int ui(int keys)
 	mem_log("start");
 
 	browse_start();                        /* Home at once; the drive is checked right after */
+	net_time_start();                      /* in the background, if it is due */
 	for (;;) {
 		if (usb_online()) {
 			usb_mode();

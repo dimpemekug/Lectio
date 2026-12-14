@@ -37,10 +37,11 @@ struct settings {
 	int time_left;                             /* minutes left in the status bar */
 	int deep_sleep;                            /* enum sleep_mode */
 	int theme;                                 /* enum ui_theme */
+	int net_time;                              /* 1: the time from the network at start (clock.h) */
 };
 
 #define SET_DEFAULTS { SET_FONT_DEFAULT, 1, 0, SET_REFRESH_DEFAULT, 1, SORT_RECENT, SAVER_COVER, \
-                       FACE_BOOK, ALIGN_BOOK, 1, VIEW_LIST, 0, LR_CHAPTER, 0, 1, 0, THEME_CODEX }
+                       FACE_BOOK, ALIGN_BOOK, 1, VIEW_LIST, 0, LR_CHAPTER, 0, 1, 0, THEME_CODEX, 1 }
 
 extern struct settings set;
 extern const int set_font_px[SET_FONTS];

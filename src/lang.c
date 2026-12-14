@@ -191,6 +191,8 @@ static const struct entry it[] = {
 	{ "Night mode", "Modalità notte" },
 	{ "Battery", "Batteria" },
 	{ "Deep sleep", "Sospensione profonda" },
+	{ "Time from the network", "Ora dalla rete" },
+	{ "At start, with the network saved for Wi-Fi transfer, Lectio connects for a few seconds to set the clock, at most once a week.", "All'avvio, con la rete salvata per il trasferimento Wi-Fi, Lectio si collega per pochi secondi e regola l'orologio, al massimo una volta a settimana." },
 	/* book menu */
 	{ "Text", "Testo" },
 	{ "Screenshot", "Screenshot" },

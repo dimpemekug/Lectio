@@ -68,6 +68,12 @@ as written.
   and keeps the time and zone in `.lectio/clock` and `.lectio/timezone`. Before, the clock
   started in January 1970, and so did the dates of clippings and bookmarks.
 - If the RTC loses the time, Lectio goes back at start to the last time it knew.
+- Time from the network (Settings → System, on by default): at start, with a network saved
+  for Wi-Fi transfer, Lectio connects in the background, asks an NTP server for the time
+  (`pool.ntp.org`, then Cloudflare's), sets the clock and the RTC and switches Wi-Fi off
+  again; Home works meanwhile. At most once a week, or whenever the clock is not real. With
+  no time zone from a browser yet, Italian takes Rome's. Opening Wi-Fi transfer, the USB
+  cable, deep sleep and switching off stop it. What it did: `.lectio/wifi-time-log.txt`.
 
 ### Bookmarks from the Kindle's own software
 - `scripts/kindle_bookmarks.py` brings the bookmarks kept by Amazon's software in the

@@ -124,6 +124,8 @@ int library_run(void);
 int folders_run(void);
 void browse_rescan(void);                      /* after USB: the books changed */
 void browse_start(void);                       /* at start: the last scan's books, checked after Home */
+void net_time_start(void);                     /* main.c: the time from the network, if due */
+void net_time_stop(void);
 int browse_count(void);                        /* books on the drive */
 int browse_reading(char *title, size_t n);     /* the book read last: its title, how far (-1: none) */
 

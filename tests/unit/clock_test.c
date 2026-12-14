@@ -97,6 +97,40 @@ static void giorno_impossibile(void)
 	CHECK(clock_day_label(0, 13, 11, 0, out, 6) == -1);   /* "SUN 13 DEC" does not fit */
 }
 
+static void ora_dalla_rete(void)
+{
+	long long now = 1765700000LL, day = 86400;            /* December 2025 */
+
+	CHECK(!clock_sync_due(now, 0, 0, 1));                 /* switched off */
+	CHECK(!clock_sync_due(now, 0, 1, 0));                 /* no network saved */
+	CHECK(clock_sync_due(now, 0, 1, 1));                  /* never asked */
+	CHECK(clock_sync_due(0, now, 1, 1));                  /* the clock is in 1970 */
+	CHECK(!clock_sync_due(now, now - 6 * day, 1, 1));     /* a week not passed yet */
+	CHECK(clock_sync_due(now, now - 8 * day, 1, 1));
+	CHECK(clock_sync_due(now, now + day, 1, 1));          /* the clock went back */
+}
+
+static void fuso_predefinito(void)
+{
+	const char *tz = clock_default_tz(1);
+
+	CHECK(tz && !strcmp(tz, "CET-1CEST,M3.5.0,M10.5.0/3"));
+	CHECK(clock_default_tz(0) == NULL);
+	setenv("TZ", tz, 1);                                  /* the C library takes it: */
+	tzset();                                              /* 1 July 12:00 UTC is 14:00 */
+	{
+		time_t t = 1751371200;                            /* 2025-07-01 12:00 UTC */
+		struct tm tm;
+		localtime_r(&t, &tm);
+		CHECK(tm.tm_hour == 14);
+		t = 1735732800;                                   /* 2025-01-01 12:00 UTC: 13:00 */
+		localtime_r(&t, &tm);
+		CHECK(tm.tm_hour == 13);
+	}
+	unsetenv("TZ");
+	tzset();
+}
+
 int main(void)
 {
 	puts("clock_test");
@@ -107,5 +141,7 @@ int main(void)
 	RUN("All'avvio si torna all'ultima ora salvata solo se l'orologio è indietro", ora_salvata);
 	RUN("Il giorno della Home è in maiuscolo, in inglese o in italiano", giorno_della_home);
 	RUN("Un giorno fuori intervallo o un buffer piccolo sono rifiutati", giorno_impossibile);
+	RUN("L'ora si chiede alla rete solo se serve: mai chiesta, vecchia, indietro o non vera", ora_dalla_rete);
+	RUN("Senza fuso dal browser l'italiano prende quello di Roma, l'inglese UTC", fuso_predefinito);
 	return test_summary("clock_test");
 }
