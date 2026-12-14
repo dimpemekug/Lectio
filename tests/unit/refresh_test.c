@@ -99,6 +99,15 @@ static void le_immagini_in_grigio(void)
 	CHECK(last.x == 300 && last.y == 300 && last.w == 120 && last.h == 160);
 }
 
+static void impostazioni_in_grigio(void)
+{
+	start();
+	list(1);
+	disp_update_gray(0);
+	CHECK(last.kind == AREA_GRAY);               /* the same box, the gray waveform */
+	CHECK(!memcmp(panel, screen, sizeof panel));
+}
+
 static void grandi_cambiamenti_tutto_lo_schermo(void)
 {
 	start();
@@ -147,6 +156,7 @@ int main(void)
 	RUN("Se nulla è cambiato non si aggiorna nulla", niente_di_cambiato);
 	RUN("Spostare la selezione aggiorna solo le due righe, con l'onda veloce", solo_le_due_righe);
 	RUN("Le immagini si aggiornano con l'onda a grigi", le_immagini_in_grigio);
+	RUN("Le Impostazioni spostano la selezione con l'onda a grigi, senza aloni", impostazioni_in_grigio);
 	RUN("Un cambiamento grande aggiorna tutto lo schermo", grandi_cambiamenti_tutto_lo_schermo);
 	RUN("Dopo un menu a comparsa si aggiorna anche il posto dove stava", dopo_un_menu);
 	RUN("Chi chiede un refresh completo lo ottiene", richiesta_completa);

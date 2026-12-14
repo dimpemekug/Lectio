@@ -26,7 +26,7 @@ void disp_note(int x, int y, int w, int h)
 		memcpy(shown + r * SCREEN_W + x, screen + r * SCREEN_W + x, w);
 }
 
-void disp_update(int full)
+static void update(int full, int gray)
 {
 	int b[4];
 
@@ -38,8 +38,11 @@ void disp_update(int full)
 		return;                                /* nothing to do */
 	if ((long)b[2] * b[3] * 100 > (long)SCREEN_W * SCREEN_H * UPDATE_AREA_MAX_PCT)
 		disp_flush(0);
-	else if (gfx_gray_share(screen, b) > UPDATE_GRAY_PCT)
+	else if (gray || gfx_gray_share(screen, b) > UPDATE_GRAY_PCT)
 		disp_area_gray(b[0], b[1], b[2], b[3]);
 	else
 		disp_area(b[0], b[1], b[2], b[3]);
 }
+
+void disp_update(int full)      { update(full, 0); }
+void disp_update_gray(int full) { update(full, 1); }

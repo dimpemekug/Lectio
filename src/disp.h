@@ -13,5 +13,9 @@ void disp_area_gray(int x, int y, int w, int h);   /* gray (non-flashing) refres
  * disp_update(0) refreshes only what changed since, disp_update(1) all of it. */
 void disp_note(int x, int y, int w, int h);
 void disp_update(int full);
+/* The same, but a box always with the gray waveform: slower than the 1-bit
+ * one, and no ghost of anti-aliased text (Settings, where the selection and
+ * the description move over many lines). */
+void disp_update_gray(int full);
 
 #endif

@@ -1485,7 +1485,7 @@ int settings_run(void)
 		settings_tabs(tab);
 		setting_lines(&s_tabs[tab], tsel);     /* one line each, in every theme */
 		gfx_hints("Home", "Change", NULL, "Home");
-		disp_update(full);                 /* only what changed, unless full */
+		disp_update_gray(full);            /* only what changed, with no 1-bit ghosts */
 		full = 0;
 		key = key_wait();
 		switch (key) {                         /* up/down in the tab, left/right between tabs */
