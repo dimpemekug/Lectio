@@ -4,7 +4,22 @@ Newest first. Lectio 1.0 is the first version under the name Lectio; everything 
 "minios — Unreleased" down is **minios** by ywtak (https://github.com/ywtak/minos), kept here
 as written.
 
-## Unreleased
+## Lectio 1.2 — 2026-12-14
+
+Three themes for everything around the books, Codex the new default; Settings in tabs;
+the clock set from the network at start; clippings in Italian; deep sleep to try.
+
+<table>
+  <tr>
+    <td align="center"><img src="docs/screenshots/theme-codex.png" width="260" alt="Codex theme"><br><sub>Codex, the default</sub></td>
+    <td align="center"><img src="docs/screenshots/theme-classic.png" width="260" alt="Classic theme"><br><sub>Classic</sub></td>
+    <td align="center"><img src="docs/screenshots/theme-tactical.png" width="260" alt="Tactical theme"><br><sub>Tactical</sub></td>
+  </tr>
+</table>
+
+Tested on the Kindle 4 NT: install through `DO_INSTALL`, the three themes, Settings with no
+ghosting, the right time from the network after the first start. Deep sleep stays off by
+default until it is tried (tests/README.md, check 14).
 
 ### Themes
 - Settings → Theme, three of them. *Codex*, new and the default: Lectio's own look, a
